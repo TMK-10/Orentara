@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ORENTARA · Pameran Tugas Merancang Kapal</title>
+  <meta name="description" content="ORENTARA, kapal pengangkut bijih nikel 11.200 DWT rute Pomalaa – Surabaya. Kelompok 10, Tugas Merancang Kapal 2026, Universitas Indonesia.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=21">
+  <link rel="stylesheet" href="css/pameran.css?v=21">
+</head>
+<body class="pameran">
+  <header class="topbar solid-off" id="topbar">
+    <a href="#top" class="brand" aria-label="Kembali ke awal">
+      <span class="brand-mark" data-bind="kapal.nama"></span>
+      <span class="brand-sub" data-bind="kapal.kelompok"></span>
+    </a>
+    <nav class="tabs-top" aria-label="Halaman">
+      <a href="index.html" aria-current="page">Pameran</a>
+      <a href="detail.html">Detail Kapal</a>
+    </nav>
+    <button class="kiosk-btn" id="kioskBtn" type="button" aria-pressed="false" data-speed="70" data-resume="25"
+      title="Web berjalan sendiri untuk layar pameran. Sentuh layar untuk berhenti; berjalan lagi setelah didiamkan.">
+      <span class="kiosk-dot"></span><span class="kiosk-label">Mode pameran</span>
+    </button>
+  </header>
+
+  <!-- panggung 3D tetap di belakang selama perjalanan -->
+  <div class="stage" id="stage" aria-hidden="true">
+    <div class="stage-load" id="stageLoad"><span></span></div>
+  </div>
+  <div class="veil" aria-hidden="true"></div>
+  <div class="mist" id="mist" aria-hidden="true">
+    <i style="--x:12%;--y:62%;--s:1.2"></i><i style="--x:70%;--y:70%;--s:1.5"></i><i style="--x:40%;--y:85%;--s:1.8"></i>
+    <i style="--x:88%;--y:40%;--s:1.1"></i><i style="--x:-5%;--y:30%;--s:1.3"></i><i style="--x:55%;--y:45%;--s:1"></i>
+  </div>
+  <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+
+  <main id="top">
+    <!-- PERJALANAN 3D: hero + 6 babak, kamera mengikuti scroll -->
+    <div class="journey" id="journey">
+      <section class="p-hero" aria-labelledby="pTitle">
+        <p class="p-kicker" id="heroAtas"></p>
+        <h1 id="pTitle" class="p-title" aria-label="ORENTARA"></h1>
+        <p class="p-sub" id="heroSub"></p>
+        <a class="p-cue" href="#babak1"><span id="heroAjak"></span><i></i></a>
+      </section>
+      <div id="chapters"></div>
+      <div class="journey-tail"></div>
+    </div>
+
+    <!-- BRIEF: tipografi besar -->
+    <section class="p-brief" id="brief" aria-label="Tentang ORENTARA">
+      <div class="p-brief-inner" id="briefLines"></div>
+    </section>
+
+    <!-- RUTE: kata berjalan di jalur melengkung -->
+    <section class="p-route" id="rute" aria-labelledby="ruteTitle">
+      <div class="p-route-sticky">
+        <h2 class="sr-only" id="ruteTitle">Rute Pomalaa ke Surabaya</h2>
+        <svg class="route-svg" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="ruteDesc">
+          <desc id="ruteDesc"></desc>
+          <defs>
+            <path id="wordPath" d="M -200 560 C 250 120, 650 760, 1400 180" />
+            <linearGradient id="routeGrad" x1="0" x2="1"><stop offset="0" stop-color="#f0b85a"/><stop offset="1" stop-color="#3fc6d6"/></linearGradient>
+          </defs>
+          <path class="route-ghost" d="M 980 210 C 800 260, 700 330, 560 380 S 330 470, 210 470" />
+          <path class="route-line" id="routeLine" d="M 980 210 C 800 260, 700 330, 560 380 S 330 470, 210 470" />
+          <circle class="route-port" cx="980" cy="210" r="9" /><circle class="route-port" cx="210" cy="470" r="9" />
+          <circle class="route-ship" id="routeShip" r="12" cx="980" cy="210" />
+          <text class="route-label" x="1000" y="196" id="ruteDari"></text>
+          <text class="route-label end" x="190" y="510" id="ruteKe"></text>
+          <text class="route-words"><textPath href="#wordPath" id="wordText" startOffset="0%"></textPath></text>
+        </svg>
+        <div class="route-meta"><span id="ruteJarak"></span><span id="ruteWaktu"></span></div>
+      </div>
+    </section>
+
+    <!-- ANGKA -->
+    <section class="p-numbers" id="angka" aria-label="Angka utama">
+      <div class="p-numbers-grid" id="numbers"></div>
+    </section>
+
+    <!-- PENUTUP -->
+    <section class="p-close" id="penutup" aria-label="Penutup">
+      <div class="p-close-lines" id="closeLines"></div>
+      <div class="p-close-cta">
+        <a class="btn btn-solid" href="detail.html">Jelajahi detail kapal</a>
+        <a class="btn btn-ghost" href="detail.html#jelajah">Buka model 3D interaktif</a>
+        <a class="btn btn-ghost" href="detail.html#film">Tonton film</a>
+      </div>
+      <p class="p-foot"><span data-bind="kapal.mataKuliah"></span> · <span data-bind="kapal.institusi"></span></p>
+    </section>
+  </main>
+
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+  <script src="data/orentara-data.js?v=21"></script>
+  <script src="js/kiosk.js?v=21"></script>
+  <script type="module" src="js/pameran.js?v=21"></script>
+</body>
+</html>

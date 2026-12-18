@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detail Kapal · ORENTARA</title>
+  <meta name="description" content="ORENTARA, kapal pengangkut bijih nikel 11.200 DWT rute Pomalaa – Surabaya. Kelompok 10, Tugas Merancang Kapal 2026, Universitas Indonesia.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=21">
+</head>
+<body>
+  <a class="skip" href="#spesifikasi">Lewati ke spesifikasi</a>
+
+  <header class="topbar" id="topbar">
+    <a href="#top" class="brand" aria-label="Kembali ke atas">
+      <span class="brand-mark" data-bind="kapal.nama"></span>
+      <span class="brand-sub" data-bind="kapal.kelompok"></span>
+    </a>
+    <nav class="tabs-top" aria-label="Halaman">
+      <a href="index.html">Pameran</a>
+      <a href="detail.html" aria-current="page">Detail Kapal</a>
+    </nav>
+    <nav class="nav" id="nav" aria-label="Bagian halaman">
+      <a href="#perjalanan">Perjalanan</a>
+      <a href="#jelajah">Jelajah</a>
+      <a href="#desain">Desain</a>
+      <a href="#hatch">Hatch</a>
+      <a href="#bongkar">Bongkar muat</a>
+      <a href="#ruang">Ruang</a>
+      <a href="#stabilitas">Stabilitas</a>
+      <a href="#spesifikasi">Spesifikasi</a>
+      <a href="#film">Film</a>
+      <a href="#tim">Tim</a>
+    </nav>
+    <button class="kiosk-btn" id="kioskBtn" type="button" aria-pressed="false" title="Web berjalan sendiri untuk layar pameran. Sentuh layar untuk berhenti.">
+      <span class="kiosk-dot"></span><span class="kiosk-label">Mode pameran</span>
+    </button>
+    <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu bagian"><span class="menu-txt">Menu</span><span class="menu-ico" aria-hidden="true"></span></button>
+  </header>
+
+  <main id="top">
+    <!-- BERANDA -->
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="hero-3d" id="hero3d" role="img" aria-label="Model 3D ORENTARA berlayar di laut saat senja"></div>
+      <div class="hero-shade"></div>
+      <div class="hero-body">
+        <p class="eyebrow" id="heroEyebrow"></p>
+        <h1 id="heroTitle" data-bind="kapal.nama"></h1>
+        <p class="hero-tag" data-bind="kapal.tagline"></p>
+        <dl class="hero-stats" id="heroStats"></dl>
+        <div class="hero-cta">
+          <a class="btn btn-solid" href="#perjalanan">Ikuti perjalanan kapal</a>
+          <a class="btn btn-ghost" href="#film" id="filmCta">Tonton film</a>
+          <a class="btn btn-ghost" href="#spesifikasi">Lihat spesifikasi</a>
+        </div>
+      </div>
+      <a class="scroll-cue" href="#ringkas" aria-label="Gulir ke bawah">Gulir</a>
+    </section>
+
+    <!-- RINGKAS -->
+    <section class="section ringkas" id="ringkas">
+      <div class="wrap">
+        <p class="kicker">Ringkasan</p>
+        <h2>Bijih nikel dari Pomalaa,<br>diantar ke Surabaya.</h2>
+        <div class="route-card">
+          <div class="route-ends">
+            <div><strong data-bind="rute.dari"></strong><span data-bind="rute.dariKet"></span></div>
+            <div class="route-line" aria-hidden="true"><span class="route-ship"></span></div>
+            <div class="r"><strong data-bind="rute.ke"></strong><span data-bind="rute.keKet"></span></div>
+          </div>
+          <dl class="route-facts">
+            <div><dt>Jarak</dt><dd data-bind="rute.jarak"></dd><dd class="sub" data-bind="rute.jarakKm"></dd></div>
+            <div><dt>Kecepatan</dt><dd data-bind="rute.kecepatan"></dd></div>
+            <div><dt>Waktu tempuh</dt><dd data-bind="rute.waktu"></dd></div>
+          </dl>
+        </div>
+        <figure class="route-map">
+          <img data-src-bind="rute.gambar" alt="Peta rute Pomalaa ke Surabaya" loading="lazy">
+          <figcaption data-bind="rute.catatan"></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- PERJALANAN -->
+    <section class="section journey" id="perjalanan">
+      <div class="wrap">
+        <p class="kicker">Perjalanan</p>
+        <h2>Menjelajah ORENTARA dari lambung sampai anjungan.</h2>
+      </div>
+      <div class="journey-list" id="journeyList"></div>
+    </section>
+
+    <!-- EXPLORER -->
+    <section class="section explorer" id="jelajah">
+      <div class="wrap">
+        <p class="kicker">Interaktif</p>
+        <h2>Jelajahi sendiri, dari buritan sampai haluan.</h2>
+        <p class="lead" data-bind="model3d.petunjuk"></p>
+        <div class="explorer-grid">
+          <div class="explorer-stage">
+            <div class="viewer3d" id="viewer3d">
+              <div class="v3d-loading" id="v3dLoading">
+                <span class="v3d-load-title">Memuat model 3D</span>
+                <span class="v3d-bar"><span id="v3dBar"></span></span>
+                <span class="v3d-pct" id="v3dPct">0%</span>
+              </div>
+              <p class="v3d-hint" id="v3dHint" aria-live="polite">Klik hatch cover untuk mendekat</p>
+              <div class="v3d-labels" id="v3dLabels"></div>
+              <div class="ore-pop" id="orePop" role="dialog" aria-labelledby="oreTitle" hidden>
+                <button type="button" class="ore-close" id="oreClose" aria-label="Tutup info muatan">×</button>
+                <span class="ore-kicker" id="oreSub"></span>
+                <h3 id="oreTitle"></h3>
+                <p id="oreText"></p>
+                <dl id="oreFacts"></dl>
+                <p class="ore-note" id="oreNote"></p>
+              </div>
+            </div>
+            <div class="explorer-tools">
+              <button type="button" class="chip" id="v3dReset">Tampilan kapal</button>
+              <button type="button" class="chip" id="v3dAll" aria-pressed="false">Buka semua hatch</button>
+              <button type="button" class="chip" id="v3dLabelBtn" aria-pressed="true">Label</button>
+              <span class="explorer-orient">Seret untuk memutar · cubit atau scroll untuk zoom</span>
+            </div>
+          </div>
+          <aside class="explorer-info">
+            <ol class="part-list" id="partList"></ol>
+            <div class="part-detail" id="partDetail" aria-live="polite"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- DESAIN & KONSEP -->
+    <section class="section drawings" id="desain">
+      <div class="wrap">
+        <p class="kicker">Desain &amp; Konsep</p>
+        <h2>Dari garis di atas kertas menjadi kapal.</h2>
+        <div class="tabs" role="tablist" id="drawTabs"></div>
+        <figure class="drawing-view">
+          <a id="drawLink" target="_blank" rel="noopener"><img id="drawImg" alt=""></a>
+          <figcaption><span id="drawTitle"></span><span id="drawSheet"></span><span class="hint">Klik gambar untuk membuka ukuran penuh.</span></figcaption>
+        </figure>
+        <p class="note" data-bind="kapal.catatanNama"></p>
+      </div>
+    </section>
+
+    <!-- HATCH COVER -->
+    <section class="section hatch" id="hatch">
+      <div class="wrap">
+        <p class="kicker">Hatch Cover</p>
+        <h2>Tutup palka side-rolling.</h2>
+        <div class="split">
+          <div>
+            <p class="lead" data-bind="hatch.penjelasan"></p>
+            <ul class="anatomy" id="anatomyList"></ul>
+          </div>
+          <div class="stack">
+            <figure class="media"><img src="assets/gambar_orentara/hatch_anatomy.jpg" alt="Hatch cover terbuka di atas ruang muat" loading="lazy"><figcaption>Panel terbuka di atas ruang muat</figcaption></figure>
+            <figure class="media"><img src="assets/gambar_orentara/hatch_mechanism.jpg" alt="Kapal dengan hatch cover side-rolling" loading="lazy"><figcaption>Posisi hatch di sepanjang dek</figcaption></figure>
+          </div>
+        </div>
+        <div class="hold-table-wrap">
+          <table class="hold-table" id="holdTable">
+            <caption>Posisi ruang muat di sumbu memanjang kapal</caption>
+            <thead><tr><th scope="col">Ruang muat</th><th scope="col">Mulai (x)</th><th scope="col">Sampai (x)</th><th scope="col">Panjang bukaan</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- BONGKAR MUAT -->
+    <section class="section cargo" id="bongkar">
+      <div class="wrap">
+        <p class="kicker">Bongkar Muat</p>
+        <h2>Crane sendiri, langsung ke hopper.</h2>
+        <dl class="big-stats" id="craneStats"></dl>
+        <ol class="flow" id="cargoFlow"></ol>
+        <div class="duo" id="cargoImgs"></div>
+      </div>
+    </section>
+
+    <!-- RUANG & SISTEM -->
+    <section class="section rooms" id="ruang">
+      <div class="wrap">
+        <p class="kicker">Ruang &amp; Sistem</p>
+        <h2>Lima tingkat di atas ruang mesin.</h2>
+        <div class="deck-block">
+          <figure class="media exploded"><img src="assets/gambar_orentara/exploded_decks.jpg" alt="Susunan dek akomodasi dipisahkan" loading="lazy"><figcaption>Susunan dek dari Main Deck sampai Top Deck. Denah diambil dari GA.</figcaption></figure>
+          <div>
+            <div class="tabs small" role="tablist" id="deckTabs"></div>
+            <figure class="deck-view"><img id="deckImg" alt=""><figcaption id="deckCap"></figcaption></figure>
+          </div>
+        </div>
+        <div class="room-grid" id="roomGrid"></div>
+      </div>
+    </section>
+
+    <!-- STABILITAS & KESELAMATAN -->
+    <section class="section safety" id="stabilitas">
+      <div class="wrap">
+        <p class="kicker">Stabilitas &amp; Keselamatan</p>
+        <h2>Tegak, tertambat, dan siap darurat.</h2>
+        <p class="badge-warn" data-bind="stabilitas.catatan"></p>
+        <dl class="big-stats" id="stabStats"></dl>
+        <div class="safety-grid" id="safetyGrid"></div>
+        <p class="note">Sistem pemadam kebakaran dan pengaturan trim di website ini hanya skema. Jalur pipa dan posisi hydrant tidak ada di data desain.</p>
+      </div>
+    </section>
+
+    <!-- SPESIFIKASI -->
+    <section class="section specs" id="spesifikasi">
+      <div class="wrap">
+        <p class="kicker">Data Teknis</p>
+        <h2>Angka di balik ORENTARA.</h2>
+        <div class="spec-groups" id="specGroups"></div>
+      </div>
+    </section>
+
+    <!-- GALERI -->
+    <section class="section gallery" id="galeri">
+      <div class="wrap">
+        <p class="kicker">Galeri</p>
+        <h2>ORENTARA dari berbagai sisi.</h2>
+      </div>
+      <div class="gallery-track" id="galleryTrack" tabindex="0" aria-label="Galeri gambar, geser ke samping"></div>
+    </section>
+
+    <!-- FILM -->
+    <section class="section film" id="film">
+      <div class="wrap">
+        <p class="kicker">Film</p>
+        <h2 data-bind="film.judul"></h2>
+        <div class="video-box">
+          <video id="promo" controls preload="metadata" playsinline></video>
+        </div>
+        <p class="note" id="filmNote"></p>
+      </div>
+    </section>
+
+    <!-- TIM -->
+    <section class="section team" id="tim">
+      <div class="wrap">
+        <p class="kicker">Tim Perancang</p>
+        <h2 data-bind="kapal.kelompok"></h2>
+        <p class="lead"><span data-bind="kapal.mataKuliah"></span> · <span data-bind="kapal.institusi"></span></p>
+        <ul class="team-grid" id="teamGrid"></ul>
+        <div class="advisor" id="advisor" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p><strong data-bind="kapal.nama"></strong> · <span data-bind="kapal.kelompok"></span> · <span data-bind="kapal.mataKuliah"></span></p>
+      <p class="small">Gambar interior adalah visualisasi konseptual. Website ini hanya menampilkan desain dan animasi, bukan dokumentasi pembuatan atau pengujian. Font: Bebas Neue dan Inter (SIL Open Font License).</p>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" hidden>
+    <button type="button" class="lb-close" id="lbClose" aria-label="Tutup">×</button>
+    <img id="lbImg" alt="">
+    <p id="lbCap"></p>
+  </div>
+
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+  <script src="data/orentara-data.js?v=21"></script>
+  <script src="js/app.js?v=21"></script>
+  <script src="js/kiosk.js?v=21"></script>
+  <script type="module" src="js/hero3d.js?v=21"></script>
+  <script type="module" src="js/viewer3d.js?v=21"></script>
+</body>
+</html>
