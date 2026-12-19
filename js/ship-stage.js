@@ -126,14 +126,14 @@ function gradeShip(root) {
       let { h, s, l } = hsl;
       if (s > 0.35 && h > 0.55 && h < 0.75) { h = 0.62; s = Math.min(1, s * 0.95); l *= 0.55; } /* biru lambung -> biru tua pekat */
       else if (s > 0.35 && (h < 0.04 || h > 0.95)) { h = 0.0; s = Math.min(1, s * 0.95); l *= 0.85; } /* merah -> merah antifouling */
-      else if (s > 0.3 && h > 0.1 && h < 0.2 && l > 0.5) { h = 0.12; s = 0.85; l = 0.42; }     /* krem crane -> kuning crane pekat */
+      else if (s > 0.3 && h > 0.1 && h < 0.2 && l > 0.5) { m.color.set("#e2d4a4").getHSL(hsl); ({ h, s, l } = hsl); } /* crane: broken white / kuning pudar terkena matahari */
       else if (l > 0.8) { s = Math.max(s * 0.5, 0.05); h = 0.1; l = Math.min(l, 0.88); } /* putih -> putih hangat, tidak silau */
       else { s = Math.min(1, s * 1.1); }                                                   /* warna lain sedikit dipertegas */
       m.color.setHSL(h, s, l);
       if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.45);
       if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.25);
       /* tekstur detail: pelat dek dan panel dinding akomodasi */
-      if (/^M00_Soft_Cloud/.test(m.name)) { m.color.set("#8a3a2c"); m.roughness = 0.75; addTriplanar(m, deckTexture(), 1 / 12); } /* dek: cat merah kecokelatan seperti contoh */
+      if (/^M00_Soft_Cloud/.test(m.name)) { m.color.set("#e8e6e1"); m.roughness = 0.7; addTriplanar(m, deckTexture(), 1 / 12); } /* dek dan atap anjungan: putih dengan pelat */
       else if (/^\[Color_000\]|^\[0128_White\]/.test(m.name)) addTriplanar(m, wallTexture(), 1 / 11.2);
       m.needsUpdate = true;
     }
@@ -223,7 +223,8 @@ function addTriplanar(mat, tex, scale) {
 function addRailings(scene, hull) {
   const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
   hull.updateMatrixWorld(true);
-  const mat = new THREE.MeshStandardMaterial({ color: "#e9ecee", roughness: 0.5, metalness: 0.2 });
+  /* abu-abu muda, bukan putih murni, supaya tetap terbaca di atas dek putih */
+  const mat = new THREE.MeshStandardMaterial({ color: "#9aa3ab", roughness: 0.5, metalness: 0.3 });
   const postGeo = new THREE.CylinderGeometry(0.07, 0.07, 1.1, 6);
   const posts = [];
   for (const s of [-1, 1]) {
