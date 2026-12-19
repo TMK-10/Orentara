@@ -112,6 +112,19 @@ function addBackdrop(THREE, scene, baseY) {
   }
 }
 
+/* jangkar stockless di haluan (satu di tiap sisi), dibuat dari primitif sederhana */
+function makeAnchor(THREE) {
+  const steel = new THREE.MeshStandardMaterial({ color: "#2b3138", metalness: 0.6, roughness: 0.5 });
+  const g = new THREE.Group();
+  const add = (geo, x, y, z = 0, rz = 0) => { const m = new THREE.Mesh(geo, steel); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); };
+  add(new THREE.CylinderGeometry(0.22, 0.22, 5.2, 12), 0, 0);           /* batang */
+  add(new THREE.TorusGeometry(0.5, 0.12, 8, 16), 0, 2.8);                /* cincin atas */
+  add(new THREE.SphereGeometry(0.45, 12, 10), 0, -2.4);                  /* mahkota */
+  add(new THREE.BoxGeometry(0.16, 1.6, 1.2), 0.7, -2.7, 0, 0.5);         /* daun kanan */
+  add(new THREE.BoxGeometry(0.16, 1.6, 1.2), -0.7, -2.7, 0, -0.5);       /* daun kiri */
+  return g;
+}
+
 export function createStage(container, opts = {}) {
   const mobile = window.matchMedia("(max-width: 760px)").matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -191,6 +204,12 @@ export function createStage(container, opts = {}) {
     loader.load(D.model3d.src, (gltf) => {
       gltf.scene.traverse((o) => { if (o.isMesh) o.material.side = THREE.FrontSide; });
       scene.add(gltf.scene);
+      /* jangkar di haluan (x positif), satu di tiap sisi lambung */
+      for (const s of [-1, 1]) {
+        const a = makeAnchor(THREE);
+        a.position.copy(ship(50, s * 5.5, 11));
+        scene.add(a);
+      }
       holds.forEach((hd, i) => ["P", "S"].forEach((side) => {
         const obj = gltf.scene.getObjectByName(`HATCH_H${i + 1}_${side}`);
         if (obj) hd.panels.push({ obj, dir: side === "P" ? -1 : 1, home: obj.position.clone() });
