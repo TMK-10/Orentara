@@ -9,6 +9,7 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { Water } from "three/addons/objects/Water.js";
+import { gradeShip, addHawsePipes, addRailings } from "./ship-stage.js";
 
 const D = window.ORENTARA;
 const M = D.model3d;
@@ -28,7 +29,9 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").match
 /* ---------- renderer, scene, kamera ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.NeutralToneMapping; /* sama dengan panggung 3D lain, supaya warna biru dan merah tidak bergeser */
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMappingExposure = 1.05;
 renderer.domElement.setAttribute("role", "img");
 renderer.domElement.setAttribute("aria-label", "Model 3D interaktif kapal ORENTARA. Seret untuk memutar, scroll untuk zoom, klik hatch cover untuk mendekat dan membukanya.");
@@ -39,12 +42,21 @@ const SKY = new THREE.Color("#8cc3e4");
 scene.background = SKY;
 scene.fog = new THREE.Fog(SKY, 260, 900);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.55;
+scene.environmentIntensity = 0.6;
 
-scene.add(new THREE.HemisphereLight("#cfe6ff", "#0b2a3a", 1.1));
-const sun = new THREE.DirectionalLight("#f4faff", 2.2);
-sun.position.set(80, 120, 60);
-scene.add(sun);
+scene.add(new THREE.HemisphereLight("#cfe6ff", "#0b2a3a", 0.55));
+/* matahari dengan bayangan: arah sama dengan panggung lain, diarahkan ke tengah kapal */
+const sunDir = new THREE.Vector3(80, 120, 60).normalize();
+const shipMid = ship(48, 0, 8);
+const sun = new THREE.DirectionalLight("#fff6e8", 3.4);
+sun.position.copy(sunDir).multiplyScalar(300).add(shipMid);
+sun.target.position.copy(shipMid);
+sun.castShadow = true;
+sun.shadow.mapSize.setScalar(window.matchMedia("(max-width: 700px)").matches ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 50, far: 600 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.04;
+scene.add(sun, sun.target);
 
 const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 2000);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -64,13 +76,21 @@ const mobile = window.matchMedia("(max-width: 700px)").matches;
 const waterNormals = new THREE.TextureLoader().load("assets/textures/waternormals.jpg", (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
 const sea = new Water(new THREE.PlaneGeometry(2400, 2400), {
   textureWidth: mobile ? 256 : 512, textureHeight: mobile ? 256 : 512,
-  waterNormals, sunDirection: sun.position.clone().normalize(), sunColor: 0xf4faff,
+  waterNormals, sunDirection: sunDir.clone(), sunColor: 0xf4faff,
   waterColor: 0x0b4258, distortionScale: 2.2, fog: true,
 });
 sea.rotation.x = -Math.PI / 2;
 sea.position.y = M.sarat_m;
 sea.material.uniforms.size.value = 5;
 scene.add(sea);
+/* bayangan kapal di permukaan air (layer 1, tidak ikut pantulan air) */
+const shadowSea = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: 0.38, color: "#021529" }));
+shadowSea.rotation.x = -Math.PI / 2;
+shadowSea.position.set(shipMid.x, M.sarat_m + 0.03, shipMid.z);
+shadowSea.receiveShadow = true;
+shadowSea.layers.set(1);
+camera.layers.enable(1);
+scene.add(shadowSea);
 
 /* ---------- ruang muat + tumpukan bijih nikel (visualisasi) ---------- */
 const holds = []; // { idx, panels:[{obj, dir, home}], ore, open, t }
@@ -126,8 +146,11 @@ const bar = $("#v3dBar"), pct = $("#v3dPct"), loading = $("#v3dLoading");
 loader.load(M.src, (gltf) => {
   const root = gltf.scene;
   // SketchUp mengekspor sisi depan & belakang sebagai permukaan terpisah: tampilkan sisi depan saja
-  root.traverse((o) => { if (o.isMesh) { o.material.side = THREE.FrontSide; } });
+  root.traverse((o) => { if (o.isMesh) { o.material.side = THREE.FrontSide; o.castShadow = true; o.receiveShadow = true; } });
+  gradeShip(root); /* warna, tekstur dek & akomodasi (sama dengan panggung lain) */
   scene.add(root);
+  addHawsePipes(scene, root);
+  addRailings(scene, root);
   holds.forEach((hd, i) => {
     ["P", "S"].forEach((side) => {
       const obj = root.getObjectByName(`HATCH_H${i + 1}_${side}`);

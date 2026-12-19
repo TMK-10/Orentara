@@ -115,7 +115,7 @@ function addBackdrop(THREE, scene, baseY) {
 /* color correction + grading untuk material kapal:
    warna bawaan model sangat jenuh (biru dan merah murni), jadi saturasi diturunkan,
    biru digeser ke navy, merah ke merah antifouling, putih sedikit hangat, dan cat dibuat lebih doff. */
-function gradeShip(root) {
+export function gradeShip(root) {
   const done = new Set(), hsl = {};
   root.traverse((o) => {
     if (!o.isMesh) return;
@@ -220,7 +220,7 @@ function addTriplanar(mat, tex, scale) {
 /* railing di tepi dek, seperti contoh: tiang tiap 1,5 m, pegangan atas dan tengah.
    Tepi dek dicari dengan raycast: sinar mendatar dari luar mencari sisi lambung,
    lalu sinar ke bawah mencari tinggi dek di sisi itu. Bagian yang tertutup bangunan atas dilewati. */
-function addRailings(scene, hull) {
+export function addRailings(scene, hull) {
   const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
   hull.updateMatrixWorld(true);
   /* abu-abu muda, bukan putih murni, supaya tetap terbaca di atas dek putih */
@@ -264,7 +264,7 @@ function addRailings(scene, hull) {
 
 /* lubang jangkar (hawse pipe) di kedua sisi haluan. Posisi dan arahnya diambil dari permukaan
    lambung lewat raycast, karena lebar haluan terus menyempit ke depan. */
-function addHawsePipes(scene, hull) {
+export function addHawsePipes(scene, hull) {
   const dark = new THREE.MeshBasicMaterial({ color: "#05070a" });
   const steel = new THREE.MeshStandardMaterial({ color: "#3b4550", metalness: 0.5, roughness: 0.5 });
   const ray = new THREE.Raycaster();
