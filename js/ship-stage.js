@@ -12,6 +12,106 @@ export { THREE };
 
 const D = window.ORENTARA;
 
+/* ---------- latar jauh: gunung, siluet pelabuhan, awan (tanpa aset gambar) ---------- */
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+/* deretan gunung melingkar: profil punggung dari beberapa gelombang sinus + acak */
+function mountainRing(THREE, { R, baseY, hMin, hMax, seed, colTop, colBot, bumps }) {
+  const rand = rng(seed), N = 360;
+  const ph = [rand() * 6.28, rand() * 6.28, rand() * 6.28];
+  const ct = new THREE.Color(colTop), cb = new THREE.Color(colBot);
+  const pos = [], col = [], idx = [];
+  const h = [];
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    let v = 0.45 + 0.22 * Math.sin(3 * a + ph[0]) + 0.14 * Math.sin(7 * a + ph[1]) + 0.08 * Math.sin(17 * a + ph[2]) + (rand() - 0.5) * 0.18;
+    for (const b of bumps) v += b.amp * Math.exp(-(angDiff(a, b.a) ** 2) / (2 * b.w * b.w));
+    h.push(hMin + (hMax - hMin) * Math.max(0.05, v));
+  }
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2, x = R * Math.cos(a), z = R * Math.sin(a);
+    pos.push(x, baseY + h[i], z, x, baseY, z);
+    col.push(ct.r, ct.g, ct.b, cb.r, cb.g, cb.b);
+    if (i < N) { const t = 2 * i; idx.push(t, t + 1, t + 2, t + 1, t + 3, t + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+}
+
+/* siluet pelabuhan jauh: gudang, menara, dan crane gantry, warna biru-abu gelap */
+function harbourSilhouette(THREE, { R, baseY, angle, span, seed }) {
+  const rand = rng(seed);
+  const mat = new THREE.MeshBasicMaterial({ color: "#2a4a63", fog: false });
+  const group = new THREE.Group();
+  const add = (w, hh, dd, a, d, lift = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, dd), mat);
+    m.position.set(d * Math.cos(a), baseY + hh / 2 + lift, d * Math.sin(a));
+    m.rotation.y = a + Math.PI / 2;
+    group.add(m);
+  };
+  for (let k = 0; k < 60; k++) {
+    const a = angle + (rand() - 0.5) * span, d = R * (0.97 + rand() * 0.02);
+    const kind = rand();
+    if (kind < 0.5) add(60 + rand() * 140, 18 + rand() * 40, 30 + rand() * 40, a, d);            /* gudang */
+    else if (kind < 0.75) add(8 + rand() * 6, 90 + rand() * 130, 8 + rand() * 6, a, d);          /* menara */
+    else { /* crane gantry: dua kaki dan lengan */
+      const legH = 110 + rand() * 60;
+      add(6, legH, 6, a, d);
+      add(6, legH, 6, a, d + 60);
+      add(6, 6, 240, a, d + 30, legH);
+    }
+  }
+  return group;
+}
+
+/* tekstur awan lembut: beberapa gumpalan radial putih */
+function cloudTexture(THREE, seed) {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 256;
+  const g = c.getContext("2d"), rand = rng(seed);
+  for (let i = 0; i < 46; i++) {
+    const x = 90 + rand() * 330, y = 90 + rand() * 80, r = 26 + rand() * 62;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, "rgba(255,255,255,0.85)");
+    grd.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grd;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+function addBackdrop(THREE, scene, baseY) {
+  scene.add(mountainRing(THREE, {
+    R: 7000, baseY, hMin: 500, hMax: 1500, seed: 11,
+    colTop: "#8fb3d6", colBot: "#d3e7f5",
+    bumps: [{ a: 0.6, amp: 0.7, w: 0.25 }, { a: 2.4, amp: 0.5, w: 0.3 }, { a: -1.8, amp: 0.8, w: 0.2 }],
+  }));
+  scene.add(mountainRing(THREE, {
+    R: 4200, baseY, hMin: 120, hMax: 520, seed: 29,
+    colTop: "#4f7fa8", colBot: "#9cc3de",
+    bumps: [{ a: -1.8, amp: 0.9, w: 0.18 }, { a: 1.1, amp: 0.4, w: 0.2 }],
+  }));
+  /* tiga kelompok pelabuhan jauh di sekeliling kapal, agar selalu ada di salah satu sudut pandang */
+  for (const [angle, seed] of [[0.45, 7], [-1.9, 8], [2.6, 9]]) {
+    scene.add(harbourSilhouette(THREE, { R: 4000, baseY, angle, span: 0.5, seed }));
+  }
+  const tex = [cloudTexture(THREE, 3), cloudTexture(THREE, 91)];
+  const rand = rng(42);
+  for (let k = 0; k < 18; k++) {
+    const a = rand() * Math.PI * 2, d = 4500 + rand() * 2000;
+    const sm = new THREE.SpriteMaterial({ map: tex[k % 2], transparent: true, opacity: 0.85, depthWrite: false, fog: false, toneMapped: false });
+    const s = new THREE.Sprite(sm);
+    const w = 1400 + rand() * 1800;
+    s.scale.set(w, w * 0.5, 1);
+    s.position.set(d * Math.cos(a), baseY + 700 + rand() * 900, d * Math.sin(a));
+    scene.add(s);
+  }
+}
+
 export function createStage(container, opts = {}) {
   const mobile = window.matchMedia("(max-width: 760px)").matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -33,10 +133,11 @@ export function createStage(container, opts = {}) {
   su.mieDirectionalG.value = 0.8;
   /* langit dekat cakrawala terlalu pucat: beri tint biru dan sedikit lebih gelap */
   const skyFs = sky.material.fragmentShader;
-  sky.material.fragmentShader = skyFs.replace("gl_FragColor = vec4( retColor, 1.0 );", "gl_FragColor = vec4( retColor * vec3( 0.7, 0.85, 1.0 ), 1.0 );");
+  sky.material.fragmentShader = skyFs.replace("gl_FragColor = vec4( retColor, 1.0 );", "gl_FragColor = vec4( retColor * vec3( 0.8, 0.92, 1.0 ), 1.0 );");
   sky.material.needsUpdate = true;
+  sky.renderOrder = -1; sky.material.depthTest = false; /* langit selalu digambar paling dulu, agar gunung dan awan di depannya tampak */
   scene.add(sky);
-  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(opts.sunPolar ?? 70), THREE.MathUtils.degToRad(opts.sunAzimuth ?? 200));
+  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(opts.sunPolar ?? 40), THREE.MathUtils.degToRad(opts.sunAzimuth ?? 200));
   su.sunPosition.value.copy(sunDir);
 
   /* laut */
@@ -54,6 +155,7 @@ export function createStage(container, opts = {}) {
   water.position.y = D.model3d.sarat_m;
   water.material.uniforms.size.value = 6;
   scene.add(water);
+  addBackdrop(THREE, scene, D.model3d.sarat_m);
 
   /* cahaya + lingkungan dari langit */
   const pmrem = new THREE.PMREMGenerator(renderer);
