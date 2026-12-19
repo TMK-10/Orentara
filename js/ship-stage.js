@@ -124,12 +124,12 @@ function gradeShip(root) {
       done.add(m);
       m.color.getHSL(hsl);
       let { h, s, l } = hsl;
-      if (s > 0.35 && h > 0.55 && h < 0.75) { h = 0.6; s *= 0.7; l *= 0.62; }          /* biru lambung -> navy */
-      else if (s > 0.35 && (h < 0.04 || h > 0.95)) { h = 0.005; s *= 0.72; l *= 0.78; } /* merah -> merah antifouling */
-      else if (l > 0.8) { s = Math.max(s * 0.5, 0.05); h = 0.1; l = Math.min(l, 0.86); } /* putih -> putih hangat, tidak silau */
-      else { s *= 0.8; }                                                                   /* warna lain sedikit diredam */
+      if (s > 0.35 && h > 0.55 && h < 0.75) { h = 0.62; s = Math.min(1, s * 0.95); l *= 0.55; } /* biru lambung -> biru tua pekat */
+      else if (s > 0.35 && (h < 0.04 || h > 0.95)) { h = 0.0; s = Math.min(1, s * 0.95); l *= 0.85; } /* merah -> merah antifouling */
+      else if (l > 0.8) { s = Math.max(s * 0.5, 0.05); h = 0.1; l = Math.min(l, 0.88); } /* putih -> putih hangat, tidak silau */
+      else { s = Math.min(1, s * 1.1); }                                                   /* warna lain sedikit dipertegas */
       m.color.setHSL(h, s, l);
-      if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.6);
+      if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.45);
       if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.25);
       m.needsUpdate = true;
     }
