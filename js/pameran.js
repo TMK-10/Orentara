@@ -44,7 +44,7 @@ $("#numbers").innerHTML = P.angka.map((a) => `<div class="p-num"><div class="v">
 const stageEl = $("#stage");
 const bar = $("#stageLoad span");
 const stage = createStage(stageEl, {
-  exposure: 0.5, sunPolar: 88.3, sunAzimuth: 215, fov: 38,
+  exposure: 0.5, sunPolar: 48, sunAzimuth: 215, fov: 38,
   onProgress: (e) => { if (e.total) bar.style.width = (e.loaded / e.total) * 100 + "%"; },
 });
 stage.ready.then(() => $("#stageLoad").classList.add("done")).catch((e) => console.error(e));

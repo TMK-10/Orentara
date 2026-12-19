@@ -35,14 +35,14 @@ renderer.domElement.setAttribute("aria-label", "Model 3D interaktif kapal ORENTA
 box.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const SKY = new THREE.Color("#0b2233");
+const SKY = new THREE.Color("#8cc3e4");
 scene.background = SKY;
 scene.fog = new THREE.Fog(SKY, 260, 900);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.55;
 
 scene.add(new THREE.HemisphereLight("#cfe6ff", "#0b2a3a", 1.1));
-const sun = new THREE.DirectionalLight("#fff1dc", 2.2);
+const sun = new THREE.DirectionalLight("#f4faff", 2.2);
 sun.position.set(80, 120, 60);
 scene.add(sun);
 
@@ -64,7 +64,7 @@ const mobile = window.matchMedia("(max-width: 700px)").matches;
 const waterNormals = new THREE.TextureLoader().load("assets/textures/waternormals.jpg", (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
 const sea = new Water(new THREE.PlaneGeometry(2400, 2400), {
   textureWidth: mobile ? 256 : 512, textureHeight: mobile ? 256 : 512,
-  waterNormals, sunDirection: sun.position.clone().normalize(), sunColor: 0xfff1dc,
+  waterNormals, sunDirection: sun.position.clone().normalize(), sunColor: 0xf4faff,
   waterColor: 0x0b4258, distortionScale: 2.2, fog: true,
 });
 sea.rotation.x = -Math.PI / 2;

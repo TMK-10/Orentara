@@ -2,7 +2,7 @@
 import { createStage, ship } from "./ship-stage.js";
 
 const el = document.getElementById("hero3d");
-const stage = createStage(el, { exposure: 0.62, sunPolar: 85, sunAzimuth: 225 });
+const stage = createStage(el, { exposure: 0.62, sunPolar: 50, sunAzimuth: 225 });
 const { camera } = stage;
 const target = ship(46, 0, 9);
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

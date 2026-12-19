@@ -16,31 +16,31 @@ export function createStage(container, opts = {}) {
   const mobile = window.matchMedia("(max-width: 760px)").matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.5 : 2));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping; /* menjaga warna biru langit tidak memudar ke abu-abu */
   renderer.toneMappingExposure = opts.exposure ?? 0.55;
   container.append(renderer.domElement);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(opts.fov ?? 40, 1, 0.5, 20000);
 
-  /* langit dan matahari senja */
+  /* langit dan matahari pagi: biru cerah, matahari sudah agak tinggi */
   const sky = new Sky();
   sky.scale.setScalar(10000);
   const su = sky.material.uniforms;
-  su.turbidity.value = 3;
-  su.rayleigh.value = 3.2;
-  su.mieCoefficient.value = 0.004;
-  su.mieDirectionalG.value = 0.86;
+  su.turbidity.value = 1.2;
+  su.rayleigh.value = 4.5;
+  su.mieCoefficient.value = 0.001;
+  su.mieDirectionalG.value = 0.8;
   scene.add(sky);
-  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(opts.sunPolar ?? 86), THREE.MathUtils.degToRad(opts.sunAzimuth ?? 200));
+  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(opts.sunPolar ?? 70), THREE.MathUtils.degToRad(opts.sunAzimuth ?? 200));
   su.sunPosition.value.copy(sunDir);
 
   /* laut */
   const normals = new THREE.TextureLoader().load("assets/textures/waternormals.jpg", (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
   const water = new Water(new THREE.PlaneGeometry(10000, 10000), {
     textureWidth: mobile ? 256 : 512, textureHeight: mobile ? 256 : 512,
-    waterNormals: normals, sunDirection: sunDir.clone(), sunColor: 0xffe2b8,
-    waterColor: 0x062b3d, distortionScale: 2.4, fog: false,
+    waterNormals: normals, sunDirection: sunDir.clone(), sunColor: 0xf2f8ff,
+    waterColor: 0x0b62a0, distortionScale: 2.4, fog: false,
   });
   water.rotation.x = -Math.PI / 2;
   water.position.y = D.model3d.sarat_m;
@@ -55,7 +55,7 @@ export function createStage(container, opts = {}) {
   envScene.add(skyEnv);
   scene.environment = pmrem.fromScene(envScene).texture;
   scene.environmentIntensity = 1.0;
-  const sun = new THREE.DirectionalLight("#ffd7a8", 2.4);
+  const sun = new THREE.DirectionalLight("#eef6ff", 2.4);
   sun.position.copy(sunDir).multiplyScalar(300);
   scene.add(sun);
   scene.add(new THREE.HemisphereLight("#bcd7ff", "#2a3b47", 0.9));
