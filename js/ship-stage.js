@@ -28,7 +28,7 @@ export function createStage(container, opts = {}) {
   sky.scale.setScalar(10000);
   const su = sky.material.uniforms;
   su.turbidity.value = 1.2;
-  su.rayleigh.value = 4.5;
+  su.rayleigh.value = 5.5;
   su.mieCoefficient.value = 0.001;
   su.mieDirectionalG.value = 0.8;
   scene.add(sky);
@@ -40,7 +40,7 @@ export function createStage(container, opts = {}) {
   const water = new Water(new THREE.PlaneGeometry(10000, 10000), {
     textureWidth: mobile ? 256 : 512, textureHeight: mobile ? 256 : 512,
     waterNormals: normals, sunDirection: sunDir.clone(), sunColor: 0xf2f8ff,
-    waterColor: 0x0b62a0, distortionScale: 2.4, fog: false,
+    waterColor: 0x0556b0, distortionScale: 2.4, fog: false,
   });
   water.rotation.x = -Math.PI / 2;
   water.position.y = D.model3d.sarat_m;
