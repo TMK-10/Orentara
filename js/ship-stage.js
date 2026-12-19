@@ -116,12 +116,25 @@ function addBackdrop(THREE, scene, baseY) {
 function makeAnchor(THREE) {
   const steel = new THREE.MeshStandardMaterial({ color: "#2b3138", metalness: 0.6, roughness: 0.5 });
   const g = new THREE.Group();
-  const add = (geo, x, y, z = 0, rz = 0) => { const m = new THREE.Mesh(geo, steel); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); };
-  add(new THREE.CylinderGeometry(0.22, 0.22, 5.2, 12), 0, 0);           /* batang */
-  add(new THREE.TorusGeometry(0.5, 0.12, 8, 16), 0, 2.8);                /* cincin atas */
-  add(new THREE.SphereGeometry(0.45, 12, 10), 0, -2.4);                  /* mahkota */
-  add(new THREE.BoxGeometry(0.16, 1.6, 1.2), 0.7, -2.7, 0, 0.5);         /* daun kanan */
-  add(new THREE.BoxGeometry(0.16, 1.6, 1.2), -0.7, -2.7, 0, -0.5);       /* daun kiri */
+  const add = (geo, x, y, z = 0) => { const m = new THREE.Mesh(geo, steel); m.position.set(x, y, z); g.add(m); return m; };
+  /* batang: silinder tegak, sedikit lebih tipis di atas */
+  add(new THREE.CylinderGeometry(0.2, 0.26, 4.6, 16), 0, 0);
+  /* cincin atas tempat rantai */
+  add(new THREE.TorusGeometry(0.55, 0.14, 8, 20), 0, 2.6).rotation.x = Math.PI / 2;
+  /* mahkota (crown): bola gepeng di bawah batang */
+  add(new THREE.SphereGeometry(0.55, 16, 12), 0, -2.3).scale.set(1.0, 0.8, 0.6);
+  /* daun (flukes): segitiga pipih melengkung ke luar, kanan dan kiri */
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0); shape.lineTo(1.7, -0.5); shape.quadraticCurveTo(1.9, -1.4, 1.2, -2.1); shape.lineTo(0, -1.3); shape.closePath();
+  const flukeGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 });
+  flukeGeo.translate(0, 0, -0.1);
+  add(flukeGeo, 0.15, -2.6).rotation.z = -0.25;
+  add(flukeGeo.clone(), -0.15, -2.6).scale.x = -1;
+  /* rantai: mata rantai kecil dari cincin ke atas, sampai dek haluan */
+  const chainMat = new THREE.MeshStandardMaterial({ color: "#3a3f46", metalness: 0.5, roughness: 0.6 });
+  const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 8), chainMat);
+  chain.position.set(0, 3.8, 0);
+  g.add(chain);
   return g;
 }
 
@@ -207,7 +220,7 @@ export function createStage(container, opts = {}) {
       /* jangkar di haluan (x positif), satu di tiap sisi lambung */
       for (const s of [-1, 1]) {
         const a = makeAnchor(THREE);
-        a.scale.setScalar(2.2); /* jangkar dibuat lebih besar agar terlihat dari jarak pandang pameran */
+        a.scale.setScalar(1.4); /* jangkar dibuat lebih besar agar terlihat dari jarak pandang pameran */
         a.position.copy(ship(103, s * 5, 9));
         scene.add(a);
       }
