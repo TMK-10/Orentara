@@ -368,3 +368,20 @@ td.num { font-variant-numeric: tabular-nums; }
 .lightbox img { max-width: 96vw; max-height: 82vh; object-fit: contain; border-radius: 8px; background: #fff; }
 .lightbox p { color: var(--muted); margin-top: 10px; }
 .lb-close { position: absolute; top: 12px; right: 16px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: #fff; font-size: 1.6rem; cursor: pointer; }
+
+/* ---------- penyederhanaan: label biasa, bukan huruf kapital berjarak lebar ---------- */
+.kicker, .eyebrow, .chapter-bab, .ore-kicker, .part-detail .no, .safety-card .t,
+.hero-stats dt, .route-facts dt, .mini-stats dt, .big-stats dt, .ore-pop dt, th, .scroll-cue, .tag-concept {
+  text-transform: none; letter-spacing: normal; font-weight: 600;
+}
+.kicker, .eyebrow, .chapter-bab, .ore-kicker { font-size: .95rem; }
+.hero-stats dt, .route-facts dt, .mini-stats dt, .big-stats dt, .ore-pop dt, .safety-card .t { font-size: .88rem; }
+.tag-concept, .flag { text-transform: none; letter-spacing: normal; font-size: .8rem; }
+.scroll-cue { font-size: .9rem; letter-spacing: normal; }
+th { font-size: .88rem; }
+.explorer-orient { text-transform: none; letter-spacing: normal; font-size: .9rem; }
+.advisor-k { text-transform: none; letter-spacing: normal; font-size: .9rem; }
+.brand-sub { text-transform: none; letter-spacing: .02em; font-size: .85rem; }
+.tabs-top a { text-transform: none; letter-spacing: normal; font-size: .9rem; }
+.btn, .kiosk-btn { text-transform: none; letter-spacing: normal; font-size: .92rem; }
+.chip { text-transform: none; letter-spacing: normal; font-size: .9rem; }
