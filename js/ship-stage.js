@@ -126,10 +126,24 @@ function addHawsePipes(scene, hull) {
     if (!hit) continue;
     const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
     const hawse = new THREE.Group();
-    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.62, 32), dark);
-    const bolster = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.22, 12, 32), steel);
-    hawse.add(hole, bolster);
-    hawse.scale.set(1, 1.25, 1); /* sedikit lonjong ke bawah seperti hawse pipe asli */
+    /* lubang: oval tegak dengan bingkai tebal (bolster), sumbu lokal +Z = keluar lambung, +Y = atas */
+    const pipe = new THREE.Group();
+    pipe.add(new THREE.Mesh(new THREE.CircleGeometry(0.7, 32), dark));
+    pipe.add(new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.24, 12, 32), steel));
+    pipe.scale.set(1, 1.4, 1);
+    pipe.position.y = 0.35;
+    hawse.add(pipe);
+    /* kepala jangkar stockless yang ditarik masuk: batang masuk ke lubang, mahkota dan dua daun menggantung di depan lambung */
+    const anchorMat = new THREE.MeshStandardMaterial({ color: "#1c2126", metalness: 0.55, roughness: 0.55 });
+    const part = (geo, x, y, z, rz = 0) => { const m = new THREE.Mesh(geo, anchorMat); m.position.set(x, y, z); m.rotation.z = rz; hawse.add(m); };
+    part(new THREE.CylinderGeometry(0.17, 0.21, 1.5, 14), 0, 0.15, 0.32);      /* batang */
+    part(new THREE.BoxGeometry(1.0, 0.38, 0.42), 0, -0.65, 0.34);              /* mahkota */
+    const fluke = new THREE.Shape();
+    fluke.moveTo(-0.17, 0); fluke.lineTo(0.17, 0); fluke.lineTo(0.3, -0.95); fluke.lineTo(0, -1.25); fluke.lineTo(-0.3, -0.95); fluke.closePath();
+    const flukeGeo = new THREE.ExtrudeGeometry(fluke, { depth: 0.26, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 });
+    flukeGeo.translate(0, 0, 0.2);
+    part(flukeGeo, -0.3, -0.7, 0, 0.18);                                      /* daun kiri */
+    part(flukeGeo, 0.3, -0.7, 0, -0.18);                                      /* daun kanan */
     hawse.position.copy(hit.point).addScaledVector(n, 0.08);
     hawse.lookAt(hawse.position.clone().add(n));
     scene.add(hawse);
