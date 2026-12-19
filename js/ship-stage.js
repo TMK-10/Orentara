@@ -112,6 +112,30 @@ function addBackdrop(THREE, scene, baseY) {
   }
 }
 
+/* color correction + grading untuk material kapal:
+   warna bawaan model sangat jenuh (biru dan merah murni), jadi saturasi diturunkan,
+   biru digeser ke navy, merah ke merah antifouling, putih sedikit hangat, dan cat dibuat lebih doff. */
+function gradeShip(root) {
+  const done = new Set(), hsl = {};
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      if (done.has(m) || !m.color) continue;
+      done.add(m);
+      m.color.getHSL(hsl);
+      let { h, s, l } = hsl;
+      if (s > 0.35 && h > 0.55 && h < 0.75) { h = 0.6; s *= 0.7; l *= 0.62; }          /* biru lambung -> navy */
+      else if (s > 0.35 && (h < 0.04 || h > 0.95)) { h = 0.005; s *= 0.72; l *= 0.78; } /* merah -> merah antifouling */
+      else if (l > 0.8) { s = Math.max(s * 0.5, 0.05); h = 0.1; l = Math.min(l, 0.86); } /* putih -> putih hangat, tidak silau */
+      else { s *= 0.8; }                                                                   /* warna lain sedikit diredam */
+      m.color.setHSL(h, s, l);
+      if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.6);
+      if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.25);
+      m.needsUpdate = true;
+    }
+  });
+}
+
 /* lubang jangkar (hawse pipe) di kedua sisi haluan. Posisi dan arahnya diambil dari permukaan
    lambung lewat raycast, karena lebar haluan terus menyempit ke depan. */
 function addHawsePipes(scene, hull) {
@@ -144,6 +168,7 @@ function addHawsePipes(scene, hull) {
     flukeGeo.translate(0, 0, 0.2);
     part(flukeGeo, -0.3, -0.7, 0, 0.18);                                      /* daun kiri */
     part(flukeGeo, 0.3, -0.7, 0, -0.18);                                      /* daun kanan */
+    hawse.scale.setScalar(0.75);
     hawse.position.copy(hit.point).addScaledVector(n, 0.08);
     hawse.lookAt(hawse.position.clone().add(n));
     scene.add(hawse);
@@ -228,6 +253,7 @@ export function createStage(container, opts = {}) {
   const ready = new Promise((resolve, reject) => {
     loader.load(D.model3d.src, (gltf) => {
       gltf.scene.traverse((o) => { if (o.isMesh) o.material.side = THREE.FrontSide; });
+      gradeShip(gltf.scene);
       scene.add(gltf.scene);
       addHawsePipes(scene, gltf.scene);
       holds.forEach((hd, i) => ["P", "S"].forEach((side) => {
