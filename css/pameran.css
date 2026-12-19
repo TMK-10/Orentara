@@ -19,11 +19,11 @@ main { position: relative; z-index: 2; }
 
 /* hero */
 .p-hero { position: relative; min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; padding: clamp(110px, 18vh, 180px) clamp(18px, 5vw, 64px) 0; }
-.p-kicker { font-size: .95rem; color: #0a2a5e; margin: 0 0 .8rem; }
-.p-title { font-family: var(--display); font-weight: 400; font-size: clamp(5rem, 22vw, 19rem); line-height: .82; letter-spacing: .03em; margin: 0; color: #0a1d5a;
+.p-kicker { font-size: .95rem; color: rgba(255,255,255,.85); margin: 0 0 .8rem; }
+.p-title { font-family: var(--display); font-weight: 400; font-size: clamp(5rem, 22vw, 19rem); line-height: .82; letter-spacing: .03em; margin: 0; color: #fff;
   display: flex; overflow: hidden; padding-top: .06em; }
 .p-title .ch { display: inline-block; will-change: transform; }
-.p-sub { font-size: clamp(1.05rem, 2.1vw, 1.45rem); max-width: 30ch; color: #0a2a5e; margin: 1.2rem 0 0; text-shadow: 0 0 18px rgba(255,255,255,.4); }
+.p-sub { font-size: clamp(1.05rem, 2.1vw, 1.45rem); max-width: 30ch; color: rgba(255,255,255,.92); margin: 1.2rem 0 0; text-shadow: 0 2px 20px rgba(0,0,0,.35); }
 .p-cue { position: absolute; left: clamp(18px, 5vw, 64px); bottom: 6vh; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
   color: #fff; text-decoration: none; font-size: .9rem; }
 
