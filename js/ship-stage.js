@@ -112,32 +112,6 @@ function addBackdrop(THREE, scene, baseY) {
   }
 }
 
-/* jangkar stockless di haluan (satu di tiap sisi), dibuat dari primitif sederhana */
-function makeAnchor(THREE) {
-  const steel = new THREE.MeshStandardMaterial({ color: "#2b3138", metalness: 0.6, roughness: 0.5 });
-  const g = new THREE.Group();
-  const add = (geo, x, y, z = 0) => { const m = new THREE.Mesh(geo, steel); m.position.set(x, y, z); g.add(m); return m; };
-  /* batang: silinder tegak, sedikit lebih tipis di atas */
-  add(new THREE.CylinderGeometry(0.2, 0.26, 4.6, 16), 0, 0);
-  /* cincin atas tempat rantai */
-  add(new THREE.TorusGeometry(0.55, 0.14, 8, 20), 0, 2.6).rotation.x = Math.PI / 2;
-  /* mahkota (crown): bola gepeng di bawah batang */
-  add(new THREE.SphereGeometry(0.55, 16, 12), 0, -2.3).scale.set(1.0, 0.8, 0.6);
-  /* daun (flukes): segitiga pipih melengkung ke luar, kanan dan kiri */
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0); shape.lineTo(1.7, -0.5); shape.quadraticCurveTo(1.9, -1.4, 1.2, -2.1); shape.lineTo(0, -1.3); shape.closePath();
-  const flukeGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 });
-  flukeGeo.translate(0, 0, -0.1);
-  add(flukeGeo, 0.15, -2.6).rotation.z = -0.25;
-  add(flukeGeo.clone(), -0.15, -2.6).scale.x = -1;
-  /* rantai: mata rantai kecil dari cincin ke atas, sampai dek haluan */
-  const chainMat = new THREE.MeshStandardMaterial({ color: "#3a3f46", metalness: 0.5, roughness: 0.6 });
-  const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 8), chainMat);
-  chain.position.set(0, 3.8, 0);
-  g.add(chain);
-  return g;
-}
-
 export function createStage(container, opts = {}) {
   const mobile = window.matchMedia("(max-width: 760px)").matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -217,12 +191,16 @@ export function createStage(container, opts = {}) {
     loader.load(D.model3d.src, (gltf) => {
       gltf.scene.traverse((o) => { if (o.isMesh) o.material.side = THREE.FrontSide; });
       scene.add(gltf.scene);
-      /* jangkar di haluan (x positif), satu di tiap sisi lambung */
+      /* lubang jangkar (hawse pipe) di kedua sisi haluan, tempat rantai jangkar keluar */
       for (const s of [-1, 1]) {
-        const a = makeAnchor(THREE);
-        a.scale.setScalar(1.4); /* jangkar dibuat lebih besar agar terlihat dari jarak pandang pameran */
-        a.position.copy(ship(103, s * 5, 9));
-        scene.add(a);
+        const hawse = new THREE.Group();
+        const hole = new THREE.Mesh(new THREE.CircleGeometry(0.85, 20), new THREE.MeshBasicMaterial({ color: "#0a0d12", side: THREE.DoubleSide }));
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.14, 8, 24), new THREE.MeshStandardMaterial({ color: "#8a939c", metalness: 0.6, roughness: 0.4 }));
+        hawse.add(hole, ring);
+        /* menghadap ke luar lambung: sisi kiri kapal (+y) menghadap -Z, sisi kanan menghadap +Z */
+        hawse.rotation.y = s > 0 ? Math.PI : 0;
+        hawse.position.copy(ship(102.5, s * 5.3, 11));
+        scene.add(hawse);
       }
       holds.forEach((hd, i) => ["P", "S"].forEach((side) => {
         const obj = gltf.scene.getObjectByName(`HATCH_H${i + 1}_${side}`);
