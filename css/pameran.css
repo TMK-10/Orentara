@@ -19,11 +19,13 @@ main { position: relative; z-index: 2; }
 
 /* hero */
 .p-hero { position: relative; min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; padding: clamp(110px, 18vh, 180px) clamp(18px, 5vw, 64px) 0; }
-.p-kicker { font-size: .95rem; color: rgba(255,255,255,.85); margin: 0 0 .8rem; }
+/* bayangan teks: satu tajam untuk tepi huruf, satu lebar untuk memisahkan dari langit dan laut */
+.p-kicker { font-size: .95rem; color: rgba(255,255,255,.92); margin: 0 0 .8rem; text-shadow: 0 1px 3px rgba(4,20,38,.6), 0 2px 14px rgba(4,20,38,.45); }
 .p-title { font-family: var(--display); font-weight: 400; font-size: clamp(5rem, 22vw, 19rem); line-height: .82; letter-spacing: .03em; margin: 0; color: #fff;
-  display: flex; overflow: hidden; padding-top: .06em; }
+  display: flex; overflow: hidden; padding-top: .06em; padding-bottom: .08em;
+  text-shadow: 0 3px 6px rgba(4,20,38,.45), 0 10px 40px rgba(4,20,38,.4); }
 .p-title .ch { display: inline-block; will-change: transform; }
-.p-sub { font-size: clamp(1.05rem, 2.1vw, 1.45rem); max-width: 30ch; color: rgba(255,255,255,.92); margin: 1.2rem 0 0; text-shadow: 0 2px 20px rgba(0,0,0,.35); }
+.p-sub { font-size: clamp(1.05rem, 2.1vw, 1.45rem); max-width: 30ch; color: #fff; margin: 1.2rem 0 0; text-shadow: 0 1px 3px rgba(4,20,38,.65), 0 2px 18px rgba(4,20,38,.5); }
 .p-cue { position: absolute; left: clamp(18px, 5vw, 64px); bottom: 6vh; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
   color: #fff; text-decoration: none; font-size: .9rem; }
 
@@ -33,9 +35,10 @@ main { position: relative; z-index: 2; }
 .p-chapter.kanan { justify-content: flex-end; }
 .p-card { max-width: 420px; padding: 0 0 0 20px; border-left: 2px solid rgba(240,184,90,.7);
 }
-.p-card .k { font-size: .95rem; color: var(--sand); margin: 0; }\n.p-card .k span { font-weight: 700; margin-right: 4px; }
-.p-card h2 { font-size: clamp(2.4rem, 4.6vw, 3.6rem); margin: .3rem 0 .6rem; max-width: none; text-shadow: 0 2px 24px rgba(0,0,0,.35); }
-.p-card p { margin: 0; color: #dde7ef; font-size: 1.05rem; line-height: 1.6; text-shadow: 0 1px 12px rgba(0,0,0,.4); }
+.p-card .k { font-size: .95rem; color: var(--sand); margin: 0; text-shadow: 0 1px 3px rgba(4,20,38,.7), 0 2px 12px rgba(4,20,38,.5); }
+.p-card .k span { font-weight: 700; margin-right: 4px; }
+.p-card h2 { font-size: clamp(2.4rem, 4.6vw, 3.6rem); margin: .3rem 0 .6rem; max-width: none; text-shadow: 0 2px 4px rgba(4,20,38,.6), 0 4px 26px rgba(4,20,38,.5); }
+.p-card p { margin: 0; color: #eef3f7; font-size: 1.05rem; line-height: 1.6; text-shadow: 0 1px 3px rgba(4,20,38,.75), 0 1px 14px rgba(4,20,38,.55); }
 .journey-tail { height: 70vh; }
 @media (max-width: 700px) {
   .p-chapter, .p-chapter.kanan { align-items: flex-end; justify-content: center; padding-bottom: 8vh; }
