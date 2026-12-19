@@ -112,6 +112,30 @@ function addBackdrop(THREE, scene, baseY) {
   }
 }
 
+/* lubang jangkar (hawse pipe) di kedua sisi haluan. Posisi dan arahnya diambil dari permukaan
+   lambung lewat raycast, karena lebar haluan terus menyempit ke depan. */
+function addHawsePipes(scene, hull) {
+  const dark = new THREE.MeshBasicMaterial({ color: "#05070a" });
+  const steel = new THREE.MeshStandardMaterial({ color: "#3b4550", metalness: 0.5, roughness: 0.5 });
+  const ray = new THREE.Raycaster();
+  hull.updateMatrixWorld(true);
+  for (const s of [-1, 1]) {
+    /* tembakkan sinar dari luar lambung ke arah garis tengah kapal */
+    ray.set(ship(101, s * 30, 10.6), new THREE.Vector3(0, 0, s));
+    const hit = ray.intersectObject(hull, true)[0];
+    if (!hit) continue;
+    const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    const hawse = new THREE.Group();
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.62, 32), dark);
+    const bolster = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.22, 12, 32), steel);
+    hawse.add(hole, bolster);
+    hawse.scale.set(1, 1.25, 1); /* sedikit lonjong ke bawah seperti hawse pipe asli */
+    hawse.position.copy(hit.point).addScaledVector(n, 0.08);
+    hawse.lookAt(hawse.position.clone().add(n));
+    scene.add(hawse);
+  }
+}
+
 export function createStage(container, opts = {}) {
   const mobile = window.matchMedia("(max-width: 760px)").matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -191,17 +215,7 @@ export function createStage(container, opts = {}) {
     loader.load(D.model3d.src, (gltf) => {
       gltf.scene.traverse((o) => { if (o.isMesh) o.material.side = THREE.FrontSide; });
       scene.add(gltf.scene);
-      /* lubang jangkar (hawse pipe) di kedua sisi haluan, tempat rantai jangkar keluar */
-      for (const s of [-1, 1]) {
-        const hawse = new THREE.Group();
-        const hole = new THREE.Mesh(new THREE.CircleGeometry(0.85, 20), new THREE.MeshBasicMaterial({ color: "#0a0d12", side: THREE.DoubleSide }));
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.14, 8, 24), new THREE.MeshStandardMaterial({ color: "#8a939c", metalness: 0.6, roughness: 0.4 }));
-        hawse.add(hole, ring);
-        /* menghadap ke luar lambung: sisi kiri kapal (+y) menghadap -Z, sisi kanan menghadap +Z */
-        hawse.rotation.y = s > 0 ? Math.PI : 0;
-        hawse.position.copy(ship(102.5, s * 5.3, 11));
-        scene.add(hawse);
-      }
+      addHawsePipes(scene, gltf.scene);
       holds.forEach((hd, i) => ["P", "S"].forEach((side) => {
         const obj = gltf.scene.getObjectByName(`HATCH_H${i + 1}_${side}`);
         if (obj) hd.panels.push({ obj, dir: side === "P" ? -1 : 1, home: obj.position.clone() });
