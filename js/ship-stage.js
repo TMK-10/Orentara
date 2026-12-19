@@ -126,14 +126,139 @@ function gradeShip(root) {
       let { h, s, l } = hsl;
       if (s > 0.35 && h > 0.55 && h < 0.75) { h = 0.62; s = Math.min(1, s * 0.95); l *= 0.55; } /* biru lambung -> biru tua pekat */
       else if (s > 0.35 && (h < 0.04 || h > 0.95)) { h = 0.0; s = Math.min(1, s * 0.95); l *= 0.85; } /* merah -> merah antifouling */
+      else if (s > 0.3 && h > 0.1 && h < 0.2 && l > 0.5) { h = 0.12; s = 0.85; l = 0.42; }     /* krem crane -> kuning crane pekat */
       else if (l > 0.8) { s = Math.max(s * 0.5, 0.05); h = 0.1; l = Math.min(l, 0.88); } /* putih -> putih hangat, tidak silau */
       else { s = Math.min(1, s * 1.1); }                                                   /* warna lain sedikit dipertegas */
       m.color.setHSL(h, s, l);
       if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.45);
       if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.25);
+      /* tekstur detail: pelat dek dan panel dinding akomodasi */
+      if (/^M00_Soft_Cloud/.test(m.name)) { m.color.set("#8a3a2c"); m.roughness = 0.75; addTriplanar(m, deckTexture(), 1 / 12); } /* dek: cat merah kecokelatan seperti contoh */
+      else if (/^\[Color_000\]|^\[0128_White\]/.test(m.name)) addTriplanar(m, wallTexture(), 1 / 11.2);
       m.needsUpdate = true;
     }
   });
+}
+
+/* tekstur prosedural dari canvas, dipetakan triplanar berdasarkan posisi dunia
+   (model tidak punya UV yang rapi untuk material polos, jadi UV tidak dipakai). */
+function noiseFill(g, w, h, seed, base, amp) {
+  const r = rng(seed), img = g.getImageData(0, 0, w, h), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const v = base + (r() - 0.5) * amp; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  g.putImageData(img, 0, 0);
+}
+let _deckTex, _wallTex;
+function deckTexture() {
+  if (_deckTex) return _deckTex;
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const g = c.getContext("2d"), r = rng(31);
+  noiseFill(g, 512, 512, 7, 236, 22);
+  /* noda aus dan karat tipis */
+  for (let i = 0; i < 70; i++) {
+    const x = r() * 512, y = r() * 512, rad = 8 + r() * 46;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, `rgba(${110 + r() * 40},${80 + r() * 20},${60},${0.08 + r() * 0.12})`); gr.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  /* sambungan pelat: 3 m x 1,5 m (512 px = 12 m) */
+  g.strokeStyle = "rgba(40,40,40,0.55)"; g.lineWidth = 2;
+  for (let x = 0; x <= 512; x += 128) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); }
+  for (let y = 0; y <= 512; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
+  /* garis las tipis di samping sambungan */
+  g.strokeStyle = "rgba(255,255,255,0.25)"; g.lineWidth = 1;
+  for (let y = 2; y <= 512; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
+  _deckTex = finishTex(c);
+  return _deckTex;
+}
+function wallTexture() {
+  if (_wallTex) return _wallTex;
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const g = c.getContext("2d"), r = rng(57);
+  noiseFill(g, 512, 512, 11, 242, 10);
+  /* tiap 128 px = 2,8 m = satu tingkat dek: garis lantai, kucuran kotor di bawahnya */
+  for (let y = 0; y < 512; y += 128) {
+    g.fillStyle = "rgba(60,60,60,0.45)"; g.fillRect(0, y, 512, 3);
+    for (let i = 0; i < 26; i++) {
+      const x = r() * 512, len = 12 + r() * 60;
+      const gr = g.createLinearGradient(0, y + 3, 0, y + 3 + len);
+      gr.addColorStop(0, `rgba(90,80,65,${0.12 + r() * 0.16})`); gr.addColorStop(1, "rgba(90,80,65,0)");
+      g.fillStyle = gr; g.fillRect(x, y + 3, 1 + r() * 3, len);
+    }
+  }
+  /* sambungan panel vertikal */
+  g.fillStyle = "rgba(80,80,80,0.22)";
+  for (let x = 0; x < 512; x += 64) g.fillRect(x, 0, 1.5, 512);
+  _wallTex = finishTex(c);
+  return _wallTex;
+}
+function finishTex(c) {
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+function addTriplanar(mat, tex, scale) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.tpMap = { value: tex };
+    sh.uniforms.tpScale = { value: scale };
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vTpPos; varying vec3 vTpNrm;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTpPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTpNrm = normalize(mat3(modelMatrix) * objectNormal);");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D tpMap; uniform float tpScale; varying vec3 vTpPos; varying vec3 vTpNrm;")
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        vec3 tpW = pow(abs(normalize(vTpNrm)), vec3(4.0)); tpW /= (tpW.x + tpW.y + tpW.z);
+        vec3 tpC = texture2D(tpMap, vTpPos.zy * tpScale).rgb * tpW.x
+                 + texture2D(tpMap, vTpPos.xz * tpScale).rgb * tpW.y
+                 + texture2D(tpMap, vTpPos.xy * tpScale).rgb * tpW.z;
+        diffuseColor.rgb *= tpC;`);
+  };
+  mat.customProgramCacheKey = () => "triplanar" + scale;
+}
+
+/* railing di tepi dek, seperti contoh: tiang tiap 1,5 m, pegangan atas dan tengah.
+   Tepi dek dicari dengan raycast: sinar mendatar dari luar mencari sisi lambung,
+   lalu sinar ke bawah mencari tinggi dek di sisi itu. Bagian yang tertutup bangunan atas dilewati. */
+function addRailings(scene, hull) {
+  const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+  hull.updateMatrixWorld(true);
+  const mat = new THREE.MeshStandardMaterial({ color: "#e9ecee", roughness: 0.5, metalness: 0.2 });
+  const postGeo = new THREE.CylinderGeometry(0.07, 0.07, 1.1, 6);
+  const posts = [];
+  for (const s of [-1, 1]) {
+    let seg = [];
+    const flush = () => {
+      if (seg.length > 2) for (const hgt of [1.1, 0.55]) {
+        const curve = new THREE.CatmullRomCurve3(seg.map((p) => p.clone().add(new THREE.Vector3(0, hgt, 0))));
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, seg.length * 3, 0.075, 6), mat);
+        tube.castShadow = true;
+        scene.add(tube);
+      }
+      seg = [];
+    };
+    for (let x = -4.5; x <= 102; x += 1.5) {
+      ray.set(ship(x, s * 20, 9.2), new THREE.Vector3(0, 0, s));
+      const side = ray.intersectObject(hull, true)[0];
+      if (!side) { flush(); continue; }
+      const yEdge = Math.abs(side.point.z) - 0.25;
+      ray.set(ship(x, s * yEdge, 40), down);
+      const top = ray.intersectObject(hull, true)[0];
+      const n = top && top.face.normal.clone().transformDirection(top.object.matrixWorld);
+      const ok = top && top.point.y > 9 && top.point.y < 13 && n.y > 0.8;
+      if (!ok) { flush(); continue; }
+      const p = top.point.clone();
+      if (seg.length && Math.abs(seg[seg.length - 1].y - p.y) > 0.4) flush(); /* beda tinggi dek: mulai ruas baru */
+      seg.push(p);
+      posts.push(p);
+    }
+    flush();
+  }
+  const inst = new THREE.InstancedMesh(postGeo, mat, posts.length);
+  const m4 = new THREE.Matrix4();
+  posts.forEach((p, i) => inst.setMatrixAt(i, m4.makeTranslation(p.x, p.y + 0.55, p.z)));
+  inst.castShadow = true;
+  scene.add(inst);
 }
 
 /* lubang jangkar (hawse pipe) di kedua sisi haluan. Posisi dan arahnya diambil dari permukaan
@@ -171,6 +296,7 @@ function addHawsePipes(scene, hull) {
     hawse.scale.setScalar(0.75);
     hawse.position.copy(hit.point).addScaledVector(n, 0.08);
     hawse.lookAt(hawse.position.clone().add(n));
+    hawse.traverse((o) => { o.castShadow = true; });
     scene.add(hawse);
   }
 }
@@ -227,11 +353,30 @@ export function createStage(container, opts = {}) {
   Object.keys(su).forEach((k) => { skyEnv.material.uniforms[k].value = su[k].value; });
   envScene.add(skyEnv);
   scene.environment = pmrem.fromScene(envScene).texture;
-  scene.environmentIntensity = 1.0;
-  const sun = new THREE.DirectionalLight("#eef6ff", 2.4);
-  sun.position.copy(sunDir).multiplyScalar(300);
-  scene.add(sun);
-  scene.add(new THREE.HemisphereLight("#bcd7ff", "#2a3b47", 0.9));
+  scene.environmentIntensity = 0.6; /* cahaya langit dikurangi, matahari dinaikkan: bayangan jadi tampak */
+  const sun = new THREE.DirectionalLight("#fff6e8", 3.4);
+  /* bayangan: matahari diarahkan ke tengah kapal, kamera bayangan cukup luas untuk seluruh kapal + bayangannya di air */
+  const shipMid = ship(48, 0, 8);
+  sun.position.copy(sunDir).multiplyScalar(300).add(shipMid);
+  sun.target.position.copy(shipMid);
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 50, far: 600 });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.04;
+  scene.add(sun, sun.target);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  /* bayangan kapal di permukaan air: shader Water tidak menerima bayangan, jadi dipakai bidang tipis ShadowMaterial.
+     Bidang ini di layer 1 supaya tidak ikut terpantul di kamera cermin Water. */
+  const shadowSea = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: 0.38, color: "#021529" }));
+  shadowSea.rotation.x = -Math.PI / 2;
+  shadowSea.position.set(shipMid.x, D.model3d.sarat_m + 0.03, shipMid.z);
+  shadowSea.receiveShadow = true;
+  shadowSea.layers.set(1);
+  camera.layers.enable(1);
+  scene.add(shadowSea);
+  scene.add(new THREE.HemisphereLight("#bcd7ff", "#2a3b47", 0.55));
 
   /* ruang muat + tumpukan bijih nikel (visualisasi) */
   const H = D.hatch, half = H.bukaanSetengahLebar_m, bottom = D.model3d.dasarHold_m;
@@ -244,6 +389,8 @@ export function createStage(container, opts = {}) {
     const ore = makeOre(len, half * 2, 6.2, 8.9);
     ore.position.copy(ship(cx, 0, 0));
     ore.visible = false;
+    ore.traverse((o) => { o.castShadow = true; o.receiveShadow = true; });
+    walls.receiveShadow = true;
     scene.add(ore);
     return { idx, cx, ore, panels: [], t: 0 };
   });
@@ -252,10 +399,15 @@ export function createStage(container, opts = {}) {
   const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/"));
   const ready = new Promise((resolve, reject) => {
     loader.load(D.model3d.src, (gltf) => {
-      gltf.scene.traverse((o) => { if (o.isMesh) o.material.side = THREE.FrontSide; });
+      gltf.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material.side = THREE.FrontSide;
+        o.castShadow = true; o.receiveShadow = true;
+      });
       gradeShip(gltf.scene);
       scene.add(gltf.scene);
       addHawsePipes(scene, gltf.scene);
+      addRailings(scene, gltf.scene);
       holds.forEach((hd, i) => ["P", "S"].forEach((side) => {
         const obj = gltf.scene.getObjectByName(`HATCH_H${i + 1}_${side}`);
         if (obj) hd.panels.push({ obj, dir: side === "P" ? -1 : 1, home: obj.position.clone() });
