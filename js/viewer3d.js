@@ -9,7 +9,7 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { Water } from "three/addons/objects/Water.js";
-import { gradeShip, addHawsePipes, addRailings } from "./ship-stage.js";
+import { gradeShip, addHawsePipes, addRailings } from "./ship-stage.js?v=23";
 
 const D = window.ORENTARA;
 const M = D.model3d;

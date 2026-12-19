@@ -1,7 +1,7 @@
 /* ORENTARA · tab Pameran
    Kamera 3D mengikuti scroll melewati 6 babak, lalu rute, angka, dan penutup.
    Teks dan angka dibaca dari data/orentara-data.js (bagian "pameran"). */
-import { createStage, ship, THREE } from "./ship-stage.js";
+import { createStage, ship, THREE } from "./ship-stage.js?v=23";
 
 const D = window.ORENTARA, P = D.pameran;
 const gsap = window.gsap, ScrollTrigger = window.ScrollTrigger;
