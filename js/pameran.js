@@ -1,5 +1,5 @@
 /* ORENTARA · tab Pameran
-   Kamera 3D mengikuti scroll melewati 6 babak, lalu tipografi besar, rute, angka, dan penutup.
+   Kamera 3D mengikuti scroll melewati 6 babak, lalu rute, angka, dan penutup.
    Teks dan angka dibaca dari data/orentara-data.js (bagian "pameran"). */
 import { createStage, ship, THREE } from "./ship-stage.js";
 
@@ -9,6 +9,7 @@ gsap.registerPlugin(ScrollTrigger);
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fmt = (v, d) => v.toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /* ---------- isi teks dari data ---------- */
 document.querySelectorAll("[data-bind]").forEach((n) => {
@@ -24,20 +25,20 @@ P.babak.forEach((b, i) => {
   const s = document.createElement("section");
   s.className = "p-chapter " + (i % 2 ? "kanan" : "kiri");
   s.id = "babak" + (i + 1);
-  s.innerHTML = `<div class="p-card"><span class="k">${esc(b.kicker)}</span><h2>${esc(b.judul)}</h2><p>${esc(b.isi)}</p></div>`;
+  s.innerHTML = `<div class="p-card"><p class="k"><span>${esc(b.kicker)}</span> ${esc(b.label)}</p><h2>${esc(b.judul)}</h2><p>${esc(b.isi)}</p></div>`;
   chapters.append(s);
 });
 const lines = (arr) => arr.map((t) => `<div class="p-line"><span>${esc(t)}</span></div>`).join("");
 $("#briefLines").innerHTML = lines(P.brief);
 $("#closeLines").innerHTML = lines(P.penutup);
 $("#wordText").textContent = P.jalurKata.repeat(3);
-$("#ruteDari").textContent = P.rute.dari.toUpperCase();
-$("#ruteKe").textContent = P.rute.ke.toUpperCase();
+$("#ruteDari").textContent = P.rute.dari;
+$("#ruteKe").textContent = P.rute.ke;
 $("#ruteJarak").textContent = P.rute.jarak;
 $("#ruteWaktu").textContent = P.rute.waktu;
 $("#ruteDesc").textContent = `Rute skematis ${P.rute.dari} ke ${P.rute.ke}, ${P.rute.jarak}, ${P.rute.waktu}.`;
-const fmt = (v, d) => v.toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d });
-$("#numbers").innerHTML = P.angka.map((a, i) => `<div class="p-num"><div><span class="v" data-i="${i}">${fmt(0, a.desimal)}</span><span class="u">${esc(a.satuan)}</span></div><div class="l">${esc(a.label)}</div></div>`).join("");
+// angka langsung tampil lengkap (tanpa animasi hitung)
+$("#numbers").innerHTML = P.angka.map((a) => `<div class="p-num"><div class="v">${fmt(a.nilai, a.desimal)}<span class="u">${esc(a.satuan)}</span></div><div class="l">${esc(a.label)}</div></div>`).join("");
 
 /* ---------- panggung 3D ---------- */
 const stageEl = $("#stage");
@@ -52,7 +53,7 @@ const cam = stage.camera;
 // titik kamera per babak: [posisi, sasaran] dalam koordinat kapal
 const KEYS = [
   [[175, -125, 20], [46, 0, 17]],   // hero: tiga perempat dari haluan kanan
-  [[34, -215, 17], [16, 0, 11]],    // 01 lambung: tampak samping penuh (kapal di kanan, kartu di kiri)
+  [[34, -215, 17], [16, 0, 11]],    // 01 lambung: tampak samping penuh
   [[-50, -24, 15], [-4, 0, 12]],    // 02 buritan: nama ORENTARA
   [[58, -50, 64], [58, 0, 8]],      // 03 hatch dari atas
   [[57, -21, 31], [57, 0, 7]],      // 04 muatan dekat
@@ -110,8 +111,6 @@ stage.onFrame((dt, t) => {
 });
 
 /* ---------- animasi teks & scroll ---------- */
-const journeyEl = $("#journey");
-// berhenti merender 3D saat panggung sudah tertutup bagian berikutnya
 ScrollTrigger.create({
   trigger: "#brief", start: "top+=40% top", end: "max",
   onToggle: (s) => { stage.setRunning(!s.isActive); stageEl.style.visibility = s.isActive ? "hidden" : ""; },
@@ -122,34 +121,23 @@ gsap.to("#progressBar", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, en
 if (!reduce) {
   // judul muncul huruf per huruf
   gsap.from(".p-title .ch", { yPercent: 115, duration: 1.4, ease: "expo.out", stagger: 0.07, delay: 0.2 });
-  gsap.from([".p-kicker", ".p-sub", ".p-cue"], { opacity: 0, y: 24, duration: 1.2, ease: "power3.out", stagger: 0.12, delay: 0.7 });
+  gsap.from([".p-kicker", ".p-sub", ".p-cue"], { opacity: 0, y: 16, duration: 1, ease: "power2.out", stagger: 0.12, delay: 0.7 });
 
-  // hero menjauh saat mulai scroll
+  // hero memudar saat mulai scroll
   gsap.to(".p-hero > *:not(.p-cue)", {
-    yPercent: -60, opacity: 0, ease: "none", stagger: 0.04,
-    scrollTrigger: { trigger: ".p-hero", start: "top top", end: "bottom top", scrub: true },
-  });
-  gsap.to(".p-cue", { opacity: 0, scrollTrigger: { trigger: ".p-hero", start: "top top", end: "20% top", scrub: true } });
-
-  // menembus kabut laut di antara hero dan babak pertama
-  const mist = gsap.timeline({ scrollTrigger: { trigger: ".p-hero", start: "15% top", end: () => "+=" + window.innerHeight * 0.8, scrub: true } });
-  document.querySelectorAll(".mist i").forEach((m, i) => {
-    mist.fromTo(m, { opacity: 0, scale: 0.6 + i * 0.05, yPercent: 30 }, { opacity: 0.95, scale: 1.6 + i * 0.1, yPercent: -10, ease: "power1.in", duration: 0.5 }, i * 0.03)
-      .to(m, { opacity: 0, scale: 3.2, yPercent: -40, ease: "power1.out", duration: 0.5 }, 0.5 + i * 0.03);
+    opacity: 0, ease: "none",
+    scrollTrigger: { trigger: ".p-hero", start: "top top", end: "bottom 60%", scrub: true },
   });
 
-  // kartu babak: masuk dari bawah, keluar ke atas
-  document.querySelectorAll(".p-chapter").forEach((c) => {
-    const card = c.querySelector(".p-card");
-    gsap.timeline({ scrollTrigger: { trigger: c, start: "top bottom", end: "bottom top", scrub: true } })
-      .fromTo(card, { y: 120, opacity: 0 }, { y: 0, opacity: 1, ease: "power2.out", duration: 0.35 })
-      .to(card, { y: 0, duration: 0.3 })
-      .to(card, { y: -120, opacity: 0, ease: "power2.in", duration: 0.35 });
+  // teks babak hanya memudar masuk, tanpa gerak terbang
+  document.querySelectorAll(".p-card").forEach((card) => {
+    gsap.fromTo(card, { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power1.out",
+      scrollTrigger: { trigger: card, start: "top 85%", end: "top 55%", scrub: 0.5 } });
   });
 
-  // tipografi besar: tiap baris naik dari balik masker
+  // baris besar muncul dari bawah
   document.querySelectorAll(".p-line span").forEach((s) => {
-    gsap.fromTo(s, { yPercent: 110 }, { yPercent: 0, ease: "power3.out", scrollTrigger: { trigger: s.parentElement, start: "top 95%", end: "top 60%", scrub: 0.6 } });
+    gsap.fromTo(s, { yPercent: 110 }, { yPercent: 0, ease: "power3.out", scrollTrigger: { trigger: s.parentElement, start: "top 95%", end: "top 65%", scrub: 0.6 } });
   });
 }
 
@@ -166,16 +154,6 @@ ScrollTrigger.create({
     shipDot.setAttribute("cx", pt.x); shipDot.setAttribute("cy", pt.y);
     word.setAttribute("startOffset", (-p * 55) + "%");
   },
-});
-
-// angka menghitung naik saat terlihat
-document.querySelectorAll(".p-num .v").forEach((el) => {
-  const a = P.angka[+el.dataset.i];
-  const o = { v: 0 };
-  ScrollTrigger.create({
-    trigger: el, start: "top 85%", once: true,
-    onEnter: () => gsap.to(o, { v: a.nilai, duration: reduce ? 0 : 1.8, ease: "power2.out", onUpdate: () => { el.textContent = fmt(o.v, a.desimal); } }),
-  });
 });
 
 window.addEventListener("load", () => { measure(); ScrollTrigger.refresh(); });

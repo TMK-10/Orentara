@@ -27,19 +27,19 @@ window.ORENTARA = {
 
   "pameran": {
     "hero": {
-      "atas": "Kelompok 10 · Tugas Merancang Kapal 2026",
-      "sub": "Bijih nikel dari Pomalaa, diantar ke Surabaya.",
-      "ajak": "Gulir untuk berlayar"
+      "atas": "Tugas Merancang Kapal · Kelompok 10",
+      "sub": "Kapal pengangkut bijih nikel dari Pomalaa ke Surabaya.",
+      "ajak": "Gulir"
     },
     "babak": [
-      { "kicker": "01 · Lambung", "judul": "109,86 meter baja", "isi": "Lambung penuh dengan koefisien blok 0,77 dan lebar 24,19 m, dibuat lapang untuk muatan curah yang berat." },
-      { "kicker": "02 · Buritan", "judul": "Nama di buritan", "isi": "Di bawahnya, mesin MAN 10L35/44DF 5.100 kW memutar satu baling-baling berdiameter sekitar 4,94 m." },
-      { "kicker": "03 · Hatch cover", "judul": "Tutup yang bergeser", "isi": "Tiga ruang muat, masing-masing ditutup dua panel side-rolling. Panel terangkat, lalu menggelinding 4,25 m ke tiap sisi." },
-      { "kicker": "04 · Muatan", "judul": "Bijih nikel", "isi": "Ruang muat terbuka memperlihatkan muatan dari Pomalaa. Tumpukan di model ini adalah visualisasi." },
-      { "kicker": "05 · Bongkar muat", "judul": "Crane sendiri", "isi": "Dua crane TTS TLB-e 40 t dengan jangkauan 26 m memindahkan muatan langsung ke hopper dermaga." },
-      { "kicker": "06 · Haluan", "judul": "Siap berlabuh", "isi": "Di haluan, windlass DZC 11000E menahan dua jangkar stockless 3.300 kg dengan rantai 495 m." }
+      { "kicker": "01", "label": "Lambung", "judul": "Lambung yang lebar dan penuh", "isi": "Panjang 109,86 m, lebar 24,19 m, koefisien blok 0,77. Bentuknya dibuat untuk muatan curah yang berat." },
+      { "kicker": "02", "label": "Buritan", "judul": "Satu mesin, satu baling-baling", "isi": "Mesin MAN 10L35/44DF 5.100 kW memutar satu baling-baling berdiameter sekitar 4,94 m." },
+      { "kicker": "03", "label": "Hatch cover", "judul": "Tutup palka yang bergeser", "isi": "Tiga ruang muat, masing-masing dengan dua panel side-rolling. Panel diangkat sedikit, lalu digeser 4,25 m ke tiap sisi." },
+      { "kicker": "04", "label": "Muatan", "judul": "Bijih nikel dari Pomalaa", "isi": "Ruang muat terbuka memperlihatkan muatan. Tumpukan di model ini adalah visualisasi, bukan data muatan resmi." },
+      { "kicker": "05", "label": "Bongkar muat", "judul": "Crane di atas kapal", "isi": "Dua crane TTS TLB-e 40 t dengan jangkauan 26 m memindahkan muatan ke hopper dermaga." },
+      { "kicker": "06", "label": "Haluan", "judul": "Jangkar di haluan", "isi": "Windlass DZC 11000E menahan dua jangkar stockless 3.300 kg dengan rantai 495 m." }
     ],
-    "brief": ["Merancang kapal", "yang membawa bijih nikel", "dari Teluk Bone,", "melintasi Laut Flores,", "hingga Laut Jawa."],
+    "brief": ["Kapal ini membawa bijih nikel", "dari Sulawesi Tenggara,", "melewati Laut Flores,", "sampai ke Jawa Timur."],
     "jalurKata": "POMALAA · 563,59 MIL LAUT · ± 45 JAM · 12,5 KNOT · SURABAYA · ",
     "rute": { "dari": "Pomalaa", "ke": "Surabaya", "jarak": "563,59 NM", "waktu": "± 45 jam" },
     "angka": [
@@ -50,7 +50,7 @@ window.ORENTARA = {
       { "nilai": 42, "desimal": 0, "satuan": "orang", "label": "Awak kapal" },
       { "nilai": 3, "desimal": 0, "satuan": "hold", "label": "Ruang muat" }
     ],
-    "penutup": ["Dirancang", "garis demi garis", "oleh Kelompok 10."]
+    "penutup": ["Dirancang garis demi garis", "oleh Kelompok 10."]
   },
 
   "spesifikasi": [
