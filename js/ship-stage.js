@@ -207,7 +207,7 @@ export function createStage(container, opts = {}) {
       /* jangkar di haluan (x positif), satu di tiap sisi lambung */
       for (const s of [-1, 1]) {
         const a = makeAnchor(THREE);
-        a.position.copy(ship(50, s * 5.5, 11));
+        a.position.copy(ship(53, s * 8.5, 9));
         scene.add(a);
       }
       holds.forEach((hd, i) => ["P", "S"].forEach((side) => {
