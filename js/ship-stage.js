@@ -31,6 +31,10 @@ export function createStage(container, opts = {}) {
   su.rayleigh.value = 5.5;
   su.mieCoefficient.value = 0.001;
   su.mieDirectionalG.value = 0.8;
+  /* langit dekat cakrawala terlalu pucat: beri tint biru dan sedikit lebih gelap */
+  const skyFs = sky.material.fragmentShader;
+  sky.material.fragmentShader = skyFs.replace("gl_FragColor = vec4( retColor, 1.0 );", "gl_FragColor = vec4( retColor * vec3( 0.7, 0.85, 1.0 ), 1.0 );");
+  sky.material.needsUpdate = true;
   scene.add(sky);
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(opts.sunPolar ?? 70), THREE.MathUtils.degToRad(opts.sunAzimuth ?? 200));
   su.sunPosition.value.copy(sunDir);
