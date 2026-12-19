@@ -42,6 +42,10 @@ export function createStage(container, opts = {}) {
     waterNormals: normals, sunDirection: sunDir.clone(), sunColor: 0xf2f8ff,
     waterColor: 0x0556b0, distortionScale: 2.4, fog: false,
   });
+  /* kurangi pantulan langit yang pucat supaya warna air (waterColor) yang tampak */
+  const fs = water.material.fragmentShader;
+  water.material.fragmentShader = fs.replace("float rf0 = 0.3;", "float rf0 = 0.0;");
+  water.material.needsUpdate = true;
   water.rotation.x = -Math.PI / 2;
   water.position.y = D.model3d.sarat_m;
   water.material.uniforms.size.value = 6;
