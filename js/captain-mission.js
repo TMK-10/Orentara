@@ -628,7 +628,12 @@ function bindControls() {
 }
 
 function runSelfTests() {
+  const scenery = coastalEnvironment?.getStats?.() || {};
   return {
+    "coastal-mountain-ranges": { pass: scenery.mountainRanges >= 8, detail: "Pegunungan pesisir memiliki beberapa punggung bukit dengan bentuk tidak simetris." },
+    "small-coastal-islets": { pass: scenery.smallIslets >= 4, detail: "Pulau kecil dan batu karang tersebar di sisi jalur kapal." },
+    "three-layer-fog": { pass: scenery.fogLayers === 3, detail: "Tiga lapisan kabut atmosferik dibuat pada jarak berbeda." },
+    "mountain-parallax": { pass: scenery.parallaxLayers >= 15, detail: "Pulau, pegunungan, dan kabut bergerak dengan faktor paralaks berbeda." },
     "left-right-steering": { pass: steeringInput(true, false) === 1 && steeringInput(false, true) === -1, detail: "Input kiri dan kanan menghasilkan arah kemudi yang berlawanan dan sesuai label kontrol." },
     "five-navigation-gates": { pass: gateData.length === 5, detail: "Misi memiliki tepat lima checkpoint." },
     "safe-gate-clearance": { pass: CONFIG.gateTolerance + CONFIG.shipHalfWidth < CONFIG.gateHalfWidth, detail: "Batas lolos memberi ruang untuk lebar kapal." },
