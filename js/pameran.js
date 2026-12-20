@@ -94,16 +94,18 @@ const tmpP = new THREE.Vector3(), tmpT = new THREE.Vector3();
 let f = 0, fShown = 0;
 stage.onFrame((dt, t) => {
   f = frac(window.scrollY);
-  fShown += (f - fShown) * Math.min(1, dt * 4); // redam supaya gerak kamera lembut
+  // Pada reduced-motion, kamera langsung mengikuti posisi scroll tanpa goyangan.
+  fShown += (f - fShown) * (reduce ? 1 : Math.min(1, dt * 4));
   const u = fShown / (KEYS.length - 1);
   posCurve.getPoint(u, tmpP);
   tgtCurve.getPoint(u, tmpT);
   // layar tegak: mundurkan kamera sepanjang arah pandang
   const k = stage.fit();
   if (k > 1) tmpP.sub(tmpT).multiplyScalar(k).add(tmpT);
-  // goyangan kecil seperti di atas air
-  tmpP.y += Math.sin(t * 0.6) * 0.25;
-  tmpP.x += Math.sin(t * 0.13) * (fShown < 0.6 ? 6 : 0.6);
+  if (!reduce) {
+    tmpP.y += Math.sin(t * 0.6) * 0.25;
+    tmpP.x += Math.sin(t * 0.13) * (fShown < 0.6 ? 6 : 0.6);
+  }
   cam.position.copy(tmpP);
   cam.lookAt(tmpT);
   // hatch dibuka bertahap saat tiba di babak 03, dan tetap terbuka sesudahnya
