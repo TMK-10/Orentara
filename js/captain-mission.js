@@ -38,7 +38,7 @@ const ui = {
 };
 
 let renderer, scene, camera, ship, sea, sky, islandGroup;
-let running = false, paused = false, modelReady = false, fallbackModel = false;
+let running = false, paused = false, modelReady = false, fallbackModel = false, gameResult = null;
 let speed = 0, score = 0, passed = 0, missed = 0, timeRemaining = CONFIG.missionTime;
 let yaw = 0, rudder = 0, elapsed = 0, lastTime = 0, lastHud = 0, toastTimer = 0, tick = 0;
 let fps = 0, fpsWindow = 0, fpsFrames = 0;
@@ -56,7 +56,7 @@ const hazards = [];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const damp = (current, target, rate, dt) => current + (target - current) * (1 - Math.exp(-rate * dt));
 const checkpointScore = (knots) => 100 + Math.round(knots * 6);
-const missionOutcome = (count) => count >= 4 ? "success" : "failure";
+const missionOutcome = (count, reachedHarbor = true, timedOut = false) => count >= 4 && reachedHarbor && !timedOut ? "success" : "failure";
 let bestScore = 0;
 try { bestScore = Number(localStorage.getItem("orentara-captain-best") || 0) || 0; } catch (_) {}
 
@@ -329,7 +329,8 @@ function updateHud() {
     const distance = Math.max(0, Math.round(next.z - (ship ? ship.position.z : 0)));
     ui.mission.textContent = "Gerbang " + (next.index + 1) + " · " + distance + " m";
   } else {
-    ui.mission.textContent = "Arahkan kapal ke pelabuhan tujuan";
+    const distance = Math.max(0, Math.round(710 - (ship ? ship.position.z : 0)));
+    ui.mission.textContent = "Pelabuhan tujuan · " + distance + " m";
   }
 }
 
@@ -345,6 +346,7 @@ function resetMission() {
   }
   yaw = 0;
   rudder = 0;
+  gameResult = null;
   speed = 0;
   score = 0;
   passed = 0;
@@ -395,11 +397,13 @@ function pauseMission(force) {
   }
 }
 
-function finishMission() {
+function finishMission(timedOut = false) {
   running = false;
   paused = false;
   clearControls();
-  const success = missionOutcome(passed) === "success";
+  const reachedHarbor = !timedOut && !!ship && ship.position.z >= 700;
+  const success = missionOutcome(passed, reachedHarbor, timedOut) === "success";
+  gameResult = success ? "success" : "failure";
   if (success && passed === gateData.length) score += 250;
   if (score > bestScore) {
     bestScore = score;
@@ -408,7 +412,7 @@ function finishMission() {
   ui.resultTitle.innerHTML = success ? "MISI<br><em>BERHASIL</em>" : "MISI<br><em>GAGAL</em>";
   ui.resultCopy.textContent = success
     ? (passed === 5 ? "Lima gerbang berhasil dilewati. Kapal ORENTARA tiba di pelabuhan dengan navigasi sempurna, Kapten!" : passed + " gerbang berhasil dilewati. Kapal berhasil mencapai area pelabuhan tujuan.")
-    : passed + " dari 5 gerbang berhasil dilewati. Atur kecepatan dan haluan, lalu coba kembali.";
+    : (timedOut ? "Waktu habis sebelum kapal mencapai pelabuhan. " : "Target navigasi belum terpenuhi. ") + passed + " dari 5 gerbang berhasil dilewati. Atur kecepatan dan haluan, lalu coba kembali.";
   ui.finalScore.textContent = String(score).padStart(4, "0");
   ui.bestScore.textContent = String(bestScore).padStart(4, "0");
   ui.result.classList.remove("is-hidden");
@@ -538,11 +542,8 @@ function update(dt) {
       showToast("Gerbang terlewat. Atur kembali haluanmu.");
     }
     updateHud();
-    if (passed + missed === gateData.length) {
-      finishMission();
-      break;
-    }
   }
+  if (running && passed + missed === gateData.length && ship.position.z >= 700) finishMission(false);
 
   const mobileView = camera.aspect < 0.9;
   const followDistance = mobileView ? 27 : 21;
@@ -560,7 +561,7 @@ function update(dt) {
   );
   camera.lookAt(lookTarget);
 
-  if (timeRemaining <= 0 && running) finishMission();
+  if (timeRemaining <= 0 && running) finishMission(true);
   if (performance.now() - lastHud > 120) {
     updateHud();
     lastHud = performance.now();
@@ -637,7 +638,8 @@ function runSelfTests() {
     "five-navigation-gates": { pass: gateData.length === 5, detail: "Misi memiliki tepat lima checkpoint." },
     "safe-gate-clearance": { pass: CONFIG.gateTolerance + CONFIG.shipHalfWidth < CONFIG.gateHalfWidth, detail: "Batas lolos memberi ruang untuk lebar kapal." },
     "speed-reward": { pass: checkpointScore(CONFIG.maxSpeed) > checkpointScore(4), detail: "Kecepatan lebih tinggi memberi skor checkpoint lebih besar." },
-    "clear-win-condition": { pass: missionOutcome(4) === "success" && missionOutcome(3) === "failure", detail: "Empat checkpoint cukup untuk berhasil; tiga tidak cukup." },
+    "clear-win-condition": { pass: missionOutcome(4, true, false) === "success" && missionOutcome(3, true, false) === "failure", detail: "Empat checkpoint cukup jika kapal tiba di pelabuhan." },
+    "harbor-required": { pass: missionOutcome(5, false, false) === "failure" && missionOutcome(5, true, false) === "success" && missionOutcome(5, true, true) === "failure", detail: "Misi belum selesai sebelum kapal tiba di pelabuhan." },
     "time-limit": { pass: CONFIG.missionTime >= 80, detail: "Batas waktu cukup untuk menyelesaikan lima checkpoint." }
   };
 }
@@ -664,7 +666,7 @@ function exposeGameHooks() {
       selfId: "player-1",
       players: { "player-1": { connected: true, x: ship ? ship.position.x : 0, y: 0, z: ship ? ship.position.z : 0 } },
       phase: !modelReady ? "loading" : running ? (paused ? "paused" : "playing") : ui.result.classList.contains("is-hidden") ? "ready" : "finished",
-      result: !running && !ui.result.classList.contains("is-hidden") ? missionOutcome(passed) : null
+      result: !running && !ui.result.classList.contains("is-hidden") ? gameResult : null
     }),
     getStats: () => ({
       fps,
