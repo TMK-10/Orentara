@@ -42,7 +42,9 @@ const scene = new THREE.Scene();
 const SKY = new THREE.Color("#8cc3e4");
 scene.background = SKY;
 scene.fog = new THREE.Fog(SKY, 260, 900);
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+pmremGenerator.dispose();
 scene.environmentIntensity = 0.6;
 
 scene.add(new THREE.HemisphereLight("#cfe6ff", "#0b2a3a", 0.55));
