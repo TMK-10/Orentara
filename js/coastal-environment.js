@@ -431,6 +431,14 @@ export function createCoastalEnvironment(scene, options = {}) {
   });
 
   return {
+    getStats() {
+      return {
+        mountainRanges: islands.length,
+        smallIslets: islets.length,
+        fogLayers: fogBanks.length,
+        parallaxLayers: parallaxLayers.length
+      };
+    },
     update(shipPosition, time = 0) {
       const shipX = shipPosition ? shipPosition.x : 0;
       const shipZ = shipPosition ? shipPosition.z : 0;
