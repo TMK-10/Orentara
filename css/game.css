@@ -148,3 +148,7 @@
 @media (prefers-reduced-motion: reduce) {
   .game-toast, .game-primary, .control-button, .brake-button, .throttle-button { transition:none; }
 }
+
+@media (min-width:701px) {
+  .game-hud .hud-stats { margin-right:104px; }
+}
