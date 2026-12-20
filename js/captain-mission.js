@@ -1,191 +1,307 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { Water } from "three/addons/objects/Water.js";
+import { Sky } from "three/addons/objects/Sky.js";
+import { gradeShip } from "./ship-stage.js?v=27";
 
 const mount = document.getElementById("gameCanvas");
 const $ = (id) => document.getElementById(id);
-const isMobile = matchMedia("(max-width: 700px)").matches;
+const isMobile = window.matchMedia("(max-width: 700px)").matches;
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const DATA = window.ORENTARA || {};
+const SEA_Y = ((DATA.model3d && DATA.model3d.sarat_m) || 7.06) * 0.12;
+const MODEL_SCALE = 0.12;
+
+const CONFIG = {
+  maxSpeed: 12.5,
+  acceleration: 3.2,
+  coastDeceleration: 1.05,
+  brakeDeceleration: 6.2,
+  rudderRate: 0.92,
+  yawLimit: 0.58,
+  worldSpeedScale: 0.78,
+  missionTime: 95,
+  gateHalfWidth: 9.5,
+  gateTolerance: 7.2,
+  shipHalfWidth: 1.46
+};
+
 const ui = {
   speed: $("speedValue"), checkpoint: $("checkpointValue"), score: $("scoreValue"),
-  mission: $("missionStatus"), progress: $("missionProgress"), toast: $("gameToast"),
+  time: $("timeValue"), mission: $("missionStatus"), progress: $("missionProgress"),
+  toast: $("gameToast"), asset: $("assetStatus"),
   start: $("startPanel"), pause: $("pausePanel"), result: $("resultPanel"),
   resultTitle: $("resultTitle"), resultCopy: $("resultCopy"), finalScore: $("finalScore"),
-  pauseBtn: $("pauseBtn"), startBtn: $("startBtn"), resumeBtn: $("resumeBtn"), restartBtn: $("restartBtn")
+  bestScore: $("bestScore"), pauseBtn: $("pauseBtn"), audioBtn: $("audioBtn"),
+  startBtn: $("startBtn"), resumeBtn: $("resumeBtn"), restartBtn: $("restartBtn")
 };
-let renderer, scene, camera, ship, oceanLines, islandGroup;
-let running = false, paused = false, speed = 0, score = 0, passed = 0, missed = 0;
-let yaw = 0, lastTime = 0, toastTimer = 0;
-const controls = { left: false, right: false, throttle: false };
+
+let renderer, scene, camera, ship, sea, sky, islandGroup;
+let running = false, paused = false, modelReady = false, fallbackModel = false;
+let speed = 0, score = 0, passed = 0, missed = 0, timeRemaining = CONFIG.missionTime;
+let yaw = 0, rudder = 0, elapsed = 0, lastTime = 0, lastHud = 0, toastTimer = 0, tick = 0;
+let fps = 0, fpsWindow = 0, fpsFrames = 0;
+const controls = { left: false, right: false, throttle: false, brake: false };
 const gateData = [
-  { z: 78, x: 0 }, { z: 150, x: 8 }, { z: 222, x: -8 },
-  { z: 294, x: 7 }, { z: 366, x: -5 }
+  { z: 125, x: 0 }, { z: 250, x: 8 }, { z: 375, x: -8 },
+  { z: 500, x: 7 }, { z: 625, x: -5 }
+];
+const hazardData = [
+  { x: -16, z: 72 }, { x: 17, z: 195 }, { x: -18, z: 320 },
+  { x: 17, z: 445 }, { x: -16, z: 565 }
 ];
 const gates = [];
-const maxSpeed = 18;
+const hazards = [];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const damp = (current, target, rate, dt) => current + (target - current) * (1 - Math.exp(-rate * dt));
+const checkpointScore = (knots) => 100 + Math.round(knots * 6);
+const missionOutcome = (count) => count >= 4 ? "success" : "failure";
+let bestScore = 0;
+try { bestScore = Number(localStorage.getItem("orentara-captain-best") || 0) || 0; } catch (_) {}
 
-function makeMaterial(color, roughness = 0.78) {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.08, flatShading: true });
+function material(color, roughness = 0.78, metalness = 0.04) {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
 }
 
-function buildShip() {
-  const root = new THREE.Group();
-  const hullShape = new THREE.Shape();
-  hullShape.moveTo(-1.7, 7.1);
-  hullShape.lineTo(1.7, 7.1);
-  hullShape.lineTo(2.05, -5.2);
-  hullShape.lineTo(1.25, -7.45);
-  hullShape.lineTo(0, -8.25);
-  hullShape.lineTo(-1.25, -7.45);
-  hullShape.lineTo(-2.05, -5.2);
-  hullShape.closePath();
+function buildOcean() {
+  const normals = new THREE.TextureLoader().load("assets/textures/waternormals.jpg", (texture) => {
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  });
+  sea = new Water(new THREE.PlaneGeometry(5000, 5000), {
+    textureWidth: isMobile ? 128 : 256,
+    textureHeight: isMobile ? 128 : 256,
+    waterNormals: normals,
+    sunDirection: new THREE.Vector3(-0.35, 0.82, -0.44).normalize(),
+    sunColor: 0xf4f8ff,
+    waterColor: 0x0b4258,
+    distortionScale: 2.15,
+    fog: true
+  });
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.y = SEA_Y;
+  sea.material.uniforms.size.value = 5;
+  scene.add(sea);
+}
 
-  const hullGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 1.35, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 0.1, bevelThickness: 0.08 });
-  hullGeo.rotateX(-Math.PI / 2);
-  hullGeo.translate(0, -0.62, 0);
-  root.add(new THREE.Mesh(hullGeo, makeMaterial("#123e69", 0.48)));
+function buildSky() {
+  sky = new Sky();
+  sky.scale.setScalar(10000);
+  const uniforms = sky.material.uniforms;
+  uniforms.turbidity.value = 1.8;
+  uniforms.rayleigh.value = 2.6;
+  uniforms.mieCoefficient.value = 0.004;
+  uniforms.mieDirectionalG.value = 0.82;
+  const sunPosition = new THREE.Vector3().setFromSphericalCoords(
+    1, THREE.MathUtils.degToRad(53), THREE.MathUtils.degToRad(205)
+  );
+  uniforms.sunPosition.value.copy(sunPosition);
+  sky.material.depthWrite = false;
+  sky.renderOrder = -1;
+  scene.add(sky);
+  scene.fog = new THREE.Fog(0x9bcfe0, 260, 1100);
+}
 
-  const redGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 0.24, bevelEnabled: false, steps: 1 });
-  redGeo.rotateX(-Math.PI / 2);
-  redGeo.scale(0.985, 1, 0.99);
-  redGeo.translate(0, -0.66, 0);
-  root.add(new THREE.Mesh(redGeo, makeMaterial("#b83e35", 0.72)));
-
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.18, 13.5), makeMaterial("#d6c7a1"));
-  deck.position.set(0, 0.76, -0.15);
-  root.add(deck);
-
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.7, 3.5), makeMaterial("#e7e7df"));
-  cabin.position.set(0, 2.1, -4.3);
-  root.add(cabin);
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.95, 1.25), makeMaterial("#f4f1e8"));
-  bridge.position.set(0, 3.9, -4.8);
-  root.add(bridge);
-
-  const windowMat = new THREE.MeshStandardMaterial({ color: "#17354a", roughness: 0.28, metalness: 0.2 });
-  for (let i = -2; i <= 2; i++) {
-    const win = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 0.05), windowMat);
-    win.position.set(i * 0.4, 4.02, -4.14);
-    root.add(win);
-  }
-
-  const hatchMat = makeMaterial("#c9b77e", 0.8);
-  for (const z of [-0.6, 2.7]) {
-    const hatch = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.58, 2.55), hatchMat);
-    hatch.position.set(0, 1.12, z);
-    root.add(hatch);
-    const seam = new THREE.Mesh(new THREE.BoxGeometry(3.16, 0.035, 0.055), makeMaterial("#8e805c"));
-    seam.position.set(0, 1.42, z);
-    root.add(seam);
-  }
-
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 2.2, 6), makeMaterial("#d6d8d5"));
-  mast.position.set(0, 5.0, -5.0);
-  root.add(mast);
-  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 1.05, 8), makeMaterial("#1b4c78"));
-  funnel.position.set(0, 3.65, -6.1);
-  root.add(funnel);
-
-  const railMat = new THREE.MeshStandardMaterial({ color: "#e5e4d9", roughness: 0.7 });
-  for (const side of [-1, 1]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.32, 8.2), railMat);
-    rail.position.set(side * 1.86, 1.02, 2.0);
-    root.add(rail);
-  }
-  root.position.y = 0.1;
-  return root;
+function buildIslands() {
+  islandGroup = new THREE.Group();
+  const palettes = ["#6b8d91", "#78999a", "#5e7e86"];
+  const positions = [
+    [-65, 175, 26, 42], [72, 260, 30, 48], [-78, 405, 34, 50],
+    [76, 545, 28, 43], [-92, 690, 36, 55], [94, 780, 30, 48]
+  ];
+  positions.forEach((p, i) => {
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(p[2], p[3], 6), material(palettes[i % palettes.length], 1, 0));
+    hill.position.set(p[0], SEA_Y + p[3] * 0.48, p[1]);
+    hill.rotation.y = i * 0.7;
+    islandGroup.add(hill);
+    const shoulder = new THREE.Mesh(new THREE.ConeGeometry(p[2] * 0.72, p[3] * 0.62, 6), material(palettes[(i + 1) % palettes.length], 1, 0));
+    shoulder.position.set(p[0] + (i % 2 ? -13 : 12), SEA_Y + p[3] * 0.29, p[1] + 13);
+    islandGroup.add(shoulder);
+  });
+  scene.add(islandGroup);
 }
 
 function addBuoy(x, z, color) {
   const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.95, 1.65, 8), makeMaterial(color, 0.52));
-  body.position.y = 0.7;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.82, 1.55, 10), material(color, 0.48, 0.08));
+  body.position.y = 0.78;
   group.add(body);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 0.28, 8), makeMaterial("#f3e7cb"));
-  cap.position.y = 1.65;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.52, 8), material("#f1e7d1", 0.58, 0.05));
+  cap.position.y = 1.79;
   group.add(cap);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffe5a3" }));
-  lamp.position.y = 1.95;
-  group.add(lamp);
-  group.position.set(x, 0, z);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshBasicMaterial({ color: "#ffe6a0" }));
+  beacon.position.y = 2.08;
+  group.add(beacon);
+  group.position.set(x, SEA_Y, z);
   scene.add(group);
   return group;
 }
 
 function buildGates() {
   gateData.forEach((gate, index) => {
-    const left = addBuoy(gate.x - 9, gate.z, "#d94c43");
-    const right = addBuoy(gate.x + 9, gate.z, "#32a889");
-    gates.push({ ...gate, left, right, done: false, index });
+    const left = addBuoy(gate.x - CONFIG.gateHalfWidth, gate.z, "#d64b42");
+    const right = addBuoy(gate.x + CONFIG.gateHalfWidth, gate.z, "#2ca58c");
+    const lane = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(gate.x - CONFIG.gateHalfWidth, SEA_Y + 0.12, gate.z),
+        new THREE.Vector3(gate.x + CONFIG.gateHalfWidth, SEA_Y + 0.12, gate.z)
+      ]),
+      new THREE.LineDashedMaterial({ color: "#f5d18b", dashSize: 1.2, gapSize: 0.8, transparent: true, opacity: 0.7 })
+    );
+    lane.computeLineDistances();
+    scene.add(lane);
+    gates.push({ ...gate, left, right, lane, done: false, index });
   });
 }
 
-function buildOcean() {
-  const sea = new THREE.Mesh(
-    new THREE.PlaneGeometry(2000, 2000),
-    new THREE.MeshPhongMaterial({ color: "#15536e", shininess: 65, specular: "#7eb9c8" })
-  );
-  sea.rotation.x = -Math.PI / 2;
-  sea.position.y = -0.55;
-  scene.add(sea);
-
-  oceanLines = new THREE.Group();
-  const lineMat = new THREE.LineBasicMaterial({ color: "#8bc6d2", transparent: true, opacity: 0.18 });
-  for (let i = 0; i < 42; i++) {
-    const pts = [];
-    const z = i * 7;
-    for (let j = 0; j <= 48; j++) {
-      const x = -180 + j * 7.5;
-      pts.push(new THREE.Vector3(x, -0.49 + Math.sin(j * 0.28 + i) * 0.035, z + Math.sin(j * 0.14 + i) * 0.8));
-    }
-    oceanLines.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
-  }
-  scene.add(oceanLines);
+function addHazard(x, z) {
+  const group = new THREE.Group();
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 0), material("#52666b", 0.96, 0));
+  rock.scale.set(1.25, 0.78, 1.55);
+  rock.position.y = -0.12;
+  group.add(rock);
+  const marker = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.15, 7), material("#e5ad52", 0.55, 0.05));
+  marker.position.set(0, 0.78, 0);
+  group.add(marker);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffcf73" }));
+  beacon.position.y = 1.42;
+  group.add(beacon);
+  group.position.set(x, SEA_Y, z);
+  scene.add(group);
+  hazards.push({ x, z, group, hit: false });
 }
 
-function buildDistantLand() {
-  islandGroup = new THREE.Group();
-  const landMat = new THREE.MeshStandardMaterial({ color: "#527e88", roughness: 1, flatShading: true });
-  for (let i = 0; i < 5; i++) {
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(18 + (i % 3) * 9, 18 + (i % 2) * 12, 5), landMat);
-    hill.position.set(-95 + i * 46, 6, 310 + (i % 2) * 12);
-    islandGroup.add(hill);
-  }
-  scene.add(islandGroup);
+function buildHarbor() {
+  const dockMat = material("#6c7779", 0.86, 0.08);
+  const pierMat = material("#879395", 0.82, 0.05);
+  [-1, 1].forEach((side) => {
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(7, 1.1, 74), dockMat);
+    pier.position.set(side * 21, SEA_Y - 0.42, 708);
+    scene.add(pier);
+    for (let i = 0; i < 4; i++) {
+      const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 3.2, 8), pierMat);
+      pile.position.set(side * 21, SEA_Y - 1.8, 680 + i * 19);
+      scene.add(pile);
+    }
+    for (let i = 0; i < 3; i++) {
+      const container = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.2, 5.4), material(i % 2 ? "#b85b46" : "#b7a16e", 0.78, 0.06));
+      container.position.set(side * (24 + (i % 2) * 5), SEA_Y + 1.1, 700 + i * 7);
+      scene.add(container);
+    }
+  });
+  const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.55, 5.5, 8), material("#e7e1d4", 0.65, 0.05));
+  beacon.position.set(0, SEA_Y + 2.75, 750);
+  scene.add(beacon);
+  const beaconLight = new THREE.PointLight("#ffe2a1", 1.3, 32);
+  beaconLight.position.set(0, SEA_Y + 5.8, 750);
+  scene.add(beaconLight);
+}
+
+function buildFallbackShip() {
+  const root = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.05, 12.4), material("#123e69", 0.55, 0.12));
+  hull.position.set(0, SEA_Y + 0.25, 5.8);
+  root.add(hull);
+  const bow = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.8, 4), material("#123e69", 0.55, 0.12));
+  bow.rotation.x = Math.PI / 2;
+  bow.position.set(0, SEA_Y + 0.28, 13.5);
+  root.add(bow);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.28, 8.8), material("#d6c7a1"));
+  deck.position.set(0, SEA_Y + 0.95, 6.5);
+  root.add(deck);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.4, 2.8), material("#e7e7df"));
+  cabin.position.set(0, SEA_Y + 2.2, 2.5);
+  root.add(cabin);
+  root.userData.fallback = true;
+  scene.add(root);
+  return root;
+}
+
+function loadShipModel() {
+  const manager = new THREE.LoadingManager();
+  manager.onProgress = (_url, loaded, total) => {
+    if (ui.asset && total) ui.asset.textContent = "Memuat model kapal ORENTARA · " + Math.round(loaded / total * 100) + "%";
+  };
+  const draco = new DRACOLoader(manager);
+  draco.setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/");
+  const loader = new GLTFLoader(manager).setDRACOLoader(draco);
+  const source = (DATA.model3d && DATA.model3d.src) || "assets/model/orentara.glb";
+  loader.load(source, (gltf) => {
+    ship = gltf.scene;
+    ship.scale.setScalar(MODEL_SCALE);
+    ship.rotation.y = -Math.PI / 2;
+    ship.position.set(0, 0, 0);
+    ship.traverse((object) => {
+      if (!object.isMesh) return;
+      const mats = Array.isArray(object.material) ? object.material : [object.material];
+      mats.forEach((mat) => { if (mat) mat.side = THREE.FrontSide; });
+      object.castShadow = !isMobile;
+      object.receiveShadow = !isMobile;
+    });
+    gradeShip(ship);
+    scene.add(ship);
+    ship.updateMatrixWorld(true);
+    modelReady = true;
+    draco.dispose();
+    ui.asset.textContent = "Model kapal ORENTARA siap dimainkan.";
+    ui.startBtn.disabled = false;
+    ui.startBtn.textContent = "MULAI MISI";
+  }, undefined, (error) => {
+    console.error("ORENTARA GLB failed to load:", error);
+    ship = buildFallbackShip();
+    modelReady = true;
+    fallbackModel = true;
+    ui.asset.textContent = "Model utama tidak termuat. Mode visual cadangan aktif.";
+    ui.startBtn.disabled = false;
+    ui.startBtn.textContent = "MULAI MISI";
+    draco.dispose();
+  });
 }
 
 function setupScene() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color("#9bcfe0");
-  scene.fog = new THREE.Fog("#9bcfe0", 150, 650);
-  camera = new THREE.PerspectiveCamera(48, 1, 0.1, 1000);
-  camera.position.set(0, 9.2, -24);
-  camera.lookAt(0, 1.1, 10);
+  buildSky();
+  camera = new THREE.PerspectiveCamera(isMobile ? 55 : 47, 1, 0.1, 5000);
+  camera.position.set(0, SEA_Y + 9.5, -24);
+  camera.lookAt(0, SEA_Y + 2, 8);
 
-  scene.add(new THREE.HemisphereLight("#e8f7ff", "#35566a", 2.0));
-  const sun = new THREE.DirectionalLight("#fff0d1", 2.1);
-  sun.position.set(-35, 70, -20);
-  scene.add(sun);
+  scene.add(new THREE.HemisphereLight("#e8f7ff", "#35566a", 1.7));
+  const sun = new THREE.DirectionalLight("#fff0d1", 2.2);
+  sun.position.set(-45, SEA_Y + 90, -55);
+  sun.target.position.set(0, SEA_Y, 80);
+  sun.castShadow = !isMobile;
+  sun.shadow.mapSize.setScalar(isMobile ? 512 : 1024);
+  Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 80, bottom: -60, near: 1, far: 260 });
+  scene.add(sun, sun.target);
 
   buildOcean();
-  buildDistantLand();
-  ship = buildShip();
-  scene.add(ship);
+  buildIslands();
   buildGates();
+  hazardData.forEach((item) => addHazard(item.x, item.z));
+  buildHarbor();
 
   renderer = new THREE.WebGLRenderer({ antialias: !isMobile, alpha: false, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.6));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.55));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = !isMobile;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setSize(mount.clientWidth, mount.clientHeight, false);
   renderer.domElement.setAttribute("aria-hidden", "true");
   mount.appendChild(renderer.domElement);
+
   resize();
+  loadShipModel();
 }
 
 function resize() {
   if (!renderer || !camera) return;
-  const width = Math.max(1, mount.clientWidth), height = Math.max(1, mount.clientHeight);
+  const width = Math.max(1, mount.clientWidth);
+  const height = Math.max(1, mount.clientHeight);
   camera.aspect = width / height;
+  camera.fov = camera.aspect < 0.9 ? 57 : 47;
   camera.updateProjectionMatrix();
   renderer.setSize(width, height, false);
 }
@@ -194,31 +310,60 @@ function showToast(message) {
   ui.toast.textContent = message;
   ui.toast.classList.add("show");
   window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => ui.toast.classList.remove("show"), 1500);
+  toastTimer = window.setTimeout(() => ui.toast.classList.remove("show"), 1550);
+}
+
+function formatTime(seconds) {
+  const whole = Math.max(0, Math.ceil(seconds));
+  return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
 }
 
 function updateHud() {
   ui.speed.innerHTML = Math.round(speed) + ' <small>kn</small>';
   ui.checkpoint.textContent = passed + "/5";
   ui.score.textContent = String(score).padStart(4, "0");
-  ui.progress.textContent = Math.round((passed + missed) / 5 * 100) + "%";
+  ui.time.textContent = formatTime(timeRemaining);
+  ui.progress.textContent = Math.round((passed + missed) / gateData.length * 100) + "%";
+  const next = gates.find((gate) => !gate.done);
+  if (next) {
+    const distance = Math.max(0, Math.round(next.z - ship.position.z));
+    ui.mission.textContent = "Gerbang " + (next.index + 1) + " · " + distance + " m";
+  } else {
+    ui.mission.textContent = "Arahkan kapal ke pelabuhan tujuan";
+  }
+}
+
+function clearControls() {
+  Object.keys(controls).forEach((key) => { controls[key] = false; });
+  document.querySelectorAll("[data-control]").forEach((button) => button.classList.remove("is-active"));
 }
 
 function resetMission() {
-  ship.position.set(0, 0.1, 0);
-  ship.rotation.set(0, 0, 0);
+  if (ship) {
+    ship.position.set(0, 0, 0);
+    ship.rotation.set(0, ship.userData.fallback ? 0 : -Math.PI / 2, 0);
+  }
   yaw = 0;
+  rudder = 0;
   speed = 0;
   score = 0;
   passed = 0;
   missed = 0;
-  gates.forEach((gate) => { gate.done = false; gate.left.visible = true; gate.right.visible = true; });
-  controls.left = controls.right = controls.throttle = false;
-  ui.mission.textContent = "Lewati 5 gerbang navigasi";
+  timeRemaining = CONFIG.missionTime;
+  elapsed = 0;
+  gates.forEach((gate) => {
+    gate.done = false;
+    gate.left.visible = true;
+    gate.right.visible = true;
+    gate.lane.visible = true;
+  });
+  hazards.forEach((hazard) => { hazard.hit = false; hazard.group.visible = true; });
+  clearControls();
   updateHud();
 }
 
 function startMission() {
+  if (!modelReady || !ship) return;
   resetMission();
   running = true;
   paused = false;
@@ -227,90 +372,225 @@ function startMission() {
   ui.result.classList.add("is-hidden");
   ui.pauseBtn.textContent = "Ⅱ";
   ui.pauseBtn.setAttribute("aria-label", "Jeda permainan");
+  initAudio();
+  if (audioContext && audioContext.state === "suspended") audioContext.resume().catch(() => {});
+  if (audioEngineGain && audioContext) audioEngineGain.gain.setTargetAtTime(0.012, audioContext.currentTime, 0.25);
+  window.OpenDesignGameSDK?.lifecycle?.gameplayStart?.();
   showToast("Mesin siap. Selamat berlayar, Kapten!");
 }
 
-function pauseMission() {
+function pauseMission(force) {
   if (!running) return;
-  paused = !paused;
+  paused = force === undefined ? !paused : !!force;
   ui.pause.classList.toggle("is-hidden", !paused);
   ui.pauseBtn.textContent = paused ? "▶" : "Ⅱ";
   ui.pauseBtn.setAttribute("aria-label", paused ? "Lanjutkan permainan" : "Jeda permainan");
-  controls.left = controls.right = controls.throttle = false;
+  clearControls();
+  if (audioEngineGain && audioContext) audioEngineGain.gain.setTargetAtTime(0.0001, audioContext.currentTime, 0.12);
+  if (paused) window.OpenDesignGameSDK?.lifecycle?.gameplayStop?.();
+  else {
+    if (audioContext && audioContext.state === "suspended") audioContext.resume().catch(() => {});
+    if (audioEngineGain && audioContext) audioEngineGain.gain.setTargetAtTime(0.012, audioContext.currentTime, 0.25);
+    window.OpenDesignGameSDK?.lifecycle?.gameplayStart?.();
+  }
 }
 
 function finishMission() {
   running = false;
   paused = false;
-  const perfect = missed === 0;
-  ui.resultTitle.innerHTML = perfect ? "MISI<br><em>SEMPURNA</em>" : "MISI<br><em>SELESAI</em>";
-  ui.resultCopy.textContent = perfect
-    ? "Lima gerbang berhasil dilewati. Navigasi yang sangat baik, Kapten!"
-    : passed + " gerbang berhasil dilewati dan " + missed + " terlewat. Coba lagi untuk menyempurnakan navigasi.";
+  clearControls();
+  const success = missionOutcome(passed) === "success";
+  if (success && passed === gateData.length) score += 250;
+  if (score > bestScore) {
+    bestScore = score;
+    try { localStorage.setItem("orentara-captain-best", String(bestScore)); } catch (_) {}
+  }
+  ui.resultTitle.innerHTML = success ? "MISI<br><em>BERHASIL</em>" : "MISI<br><em>GAGAL</em>";
+  ui.resultCopy.textContent = success
+    ? (passed === 5 ? "Lima gerbang berhasil dilewati. Kapal ORENTARA tiba di pelabuhan dengan navigasi sempurna, Kapten!" : passed + " gerbang berhasil dilewati. Kapal berhasil mencapai area pelabuhan tujuan.")
+    : passed + " dari 5 gerbang berhasil dilewati. Atur kecepatan dan haluan, lalu coba kembali.";
   ui.finalScore.textContent = String(score).padStart(4, "0");
+  ui.bestScore.textContent = String(bestScore).padStart(4, "0");
   ui.result.classList.remove("is-hidden");
+  ui.pause.classList.add("is-hidden");
   ui.pauseBtn.textContent = "Ⅱ";
+  if (audioEngineGain && audioContext) audioEngineGain.gain.setTargetAtTime(0.0001, audioContext.currentTime, 0.12);
+  window.OpenDesignGameSDK?.lifecycle?.gameplayStop?.();
+  window.OpenDesignGameSDK?.engagement?.submitScore?.(score);
+  showToast(success ? "Misi berhasil diselesaikan!" : "Waktu habis. Coba lagi, Kapten.");
+}
+
+let audioContext = null, audioMaster = null, audioAmbienceGain = null, audioEngineGain = null, audioEngineOsc = null, audioMuted = false;
+function initAudio() {
+  if (audioContext) return;
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+  try {
+    audioContext = new AudioContextClass();
+    audioMaster = audioContext.createGain();
+    audioMaster.gain.value = audioMuted ? 0 : 0.7;
+    audioMaster.connect(audioContext.destination);
+
+    const buffer = audioContext.createBuffer(1, audioContext.sampleRate * 2, audioContext.sampleRate);
+    const channel = buffer.getChannelData(0);
+    for (let i = 0; i < channel.length; i++) channel[i] = (Math.random() * 2 - 1) * 0.16;
+    const noise = audioContext.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+    const lowPass = audioContext.createBiquadFilter();
+    lowPass.type = "lowpass";
+    lowPass.frequency.value = 480;
+    audioAmbienceGain = audioContext.createGain();
+    audioAmbienceGain.gain.value = 0.022;
+    noise.connect(lowPass).connect(audioAmbienceGain).connect(audioMaster);
+    noise.start();
+
+    audioEngineOsc = audioContext.createOscillator();
+    audioEngineOsc.type = "sine";
+    audioEngineOsc.frequency.value = 48;
+    audioEngineGain = audioContext.createGain();
+    audioEngineGain.gain.value = 0.0001;
+    audioEngineOsc.connect(audioEngineGain).connect(audioMaster);
+    audioEngineOsc.start();
+  } catch (error) {
+    console.warn("Audio tidak tersedia:", error);
+    audioContext = null;
+  }
+}
+
+function setMuted(value) {
+  audioMuted = !!value;
+  if (audioMaster && audioContext) audioMaster.gain.setTargetAtTime(audioMuted ? 0 : 0.7, audioContext.currentTime, 0.04);
+  ui.audioBtn.setAttribute("aria-pressed", String(audioMuted));
+  ui.audioBtn.setAttribute("aria-label", audioMuted ? "Nyalakan suara" : "Matikan suara");
+  ui.audioBtn.textContent = audioMuted ? "×" : "♫";
+}
+
+function playCheckpointSound() {
+  if (!audioContext || audioMuted) return;
+  const now = audioContext.currentTime;
+  const osc = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(560, now);
+  osc.frequency.exponentialRampToValueAtTime(920, now + 0.16);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.07, now + 0.025);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+  osc.connect(gain).connect(audioMaster);
+  osc.start(now);
+  osc.stop(now + 0.34);
+}
+
+function updateAudio() {
+  if (!audioContext || !audioEngineOsc || !audioEngineGain) return;
+  const now = audioContext.currentTime;
+  audioEngineOsc.frequency.setTargetAtTime(46 + speed * 3.2, now, 0.12);
+  const target = running && !paused ? 0.008 + (speed / CONFIG.maxSpeed) * 0.014 : 0.0001;
+  audioEngineGain.gain.setTargetAtTime(audioMuted ? 0.0001 : target, now, 0.18);
 }
 
 function update(dt) {
-  const steer = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
-  if (controls.throttle) speed = Math.min(maxSpeed, speed + 8.5 * dt);
-  else speed = Math.max(0, speed - 2.8 * dt);
+  elapsed += dt;
+  timeRemaining = Math.max(0, timeRemaining - dt);
+  const steerInput = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
+  rudder = damp(rudder, steerInput, 4.2, dt);
 
-  if (steer !== 0) yaw = clamp(yaw + steer * 0.58 * dt, -0.52, 0.52);
-  else yaw *= Math.exp(-0.85 * dt);
+  if (controls.brake) speed = Math.max(0, speed - CONFIG.brakeDeceleration * dt);
+  else if (controls.throttle) speed = Math.min(CONFIG.maxSpeed, speed + CONFIG.acceleration * dt);
+  else speed = Math.max(0, speed - CONFIG.coastDeceleration * dt);
 
-  const travel = speed * 0.56 * dt;
-  ship.position.x = clamp(ship.position.x + Math.sin(yaw) * travel, -27, 27);
+  yaw = clamp(yaw + rudder * CONFIG.rudderRate * (0.18 + speed / CONFIG.maxSpeed * 0.82) * dt, -CONFIG.yawLimit, CONFIG.yawLimit);
+  const travel = speed * CONFIG.worldSpeedScale * dt;
+  ship.position.x = clamp(ship.position.x + Math.sin(yaw) * travel, -37, 37);
   ship.position.z += Math.cos(yaw) * travel;
-  ship.rotation.y = yaw;
-  ship.position.y = 0.1 + Math.sin(performance.now() * 0.0018) * 0.045;
-  ship.rotation.z = -yaw * 0.13 + Math.sin(performance.now() * 0.0012) * 0.008;
+  ship.position.y = Math.sin(elapsed * 1.65) * (reduceMotion ? 0.012 : 0.035);
+  ship.rotation.y = (ship.userData.fallback ? 0 : -Math.PI / 2) + yaw;
+  ship.rotation.z = -rudder * 0.045 + Math.sin(elapsed * 1.12) * (reduceMotion ? 0.001 : 0.006);
 
-  oceanLines.position.z = ship.position.z - 130;
-  islandGroup.position.z = ship.position.z - 80;
+  if (sea && !reduceMotion) sea.material.uniforms.time.value += dt * 0.42;
+
+  hazards.forEach((hazard) => {
+    if (hazard.hit || Math.abs(ship.position.z - hazard.z) > 4.2) return;
+    if (Math.abs(ship.position.x - hazard.x) < 3.8) {
+      hazard.hit = true;
+      hazard.group.visible = false;
+      speed *= 0.42;
+      score = Math.max(0, score - 50);
+      showToast("Rintangan laut! Kecepatan berkurang · -50 poin");
+    }
+  });
 
   for (const gate of gates) {
     if (gate.done || ship.position.z < gate.z) continue;
     gate.done = true;
-    if (Math.abs(ship.position.x - gate.x) <= 6.8) {
+    if (Math.abs(ship.position.x - gate.x) <= CONFIG.gateTolerance) {
       passed++;
-      score += 100 + Math.round(speed * 2);
+      score += checkpointScore(speed);
       gate.left.visible = false;
       gate.right.visible = false;
+      gate.lane.visible = false;
+      playCheckpointSound();
       showToast("CHECKPOINT " + passed + "/5 · Berhasil dilewati!");
     } else {
       missed++;
+      score = Math.max(0, score - 35);
       showToast("Gerbang terlewat. Atur kembali haluanmu.");
     }
     updateHud();
-    if (passed + missed === 5) {
-      ui.mission.textContent = "Rute navigasi selesai";
+    if (passed + missed === gateData.length) {
       finishMission();
       break;
     }
-    const next = gates.find((g) => !g.done);
-    ui.mission.textContent = next ? "Arahkan kapal ke gerbang " + (next.index + 1) : "Rute navigasi selesai";
   }
 
-  const targetPosition = new THREE.Vector3(ship.position.x * 0.48, 9.2, ship.position.z - 24);
-  camera.position.lerp(targetPosition, 1 - Math.exp(-2.8 * dt));
-  camera.lookAt(ship.position.x * 0.5, 1.1, ship.position.z + 10);
-  updateHud();
+  const mobileView = camera.aspect < 0.9;
+  const followDistance = mobileView ? 27 : 21;
+  const followHeight = mobileView ? 10.8 : 8.6;
+  const cameraTarget = new THREE.Vector3(
+    ship.position.x - Math.sin(yaw) * 4.5,
+    SEA_Y + followHeight,
+    ship.position.z - Math.cos(yaw) * followDistance
+  );
+  camera.position.lerp(cameraTarget, 1 - Math.exp(-2.6 * dt));
+  const lookTarget = new THREE.Vector3(
+    ship.position.x + Math.sin(yaw) * 4.5,
+    SEA_Y + 2.0,
+    ship.position.z + Math.cos(yaw) * 8.0
+  );
+  camera.lookAt(lookTarget);
+
+  if (timeRemaining <= 0 && running) finishMission();
+  if (performance.now() - lastHud > 120) {
+    updateHud();
+    lastHud = performance.now();
+  }
+  updateAudio();
 }
 
 function animate(time) {
   requestAnimationFrame(animate);
   const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
   lastTime = time;
-  if (running && !paused) update(dt);
-  if (renderer && scene && camera) renderer.render(scene, camera);
+  tick++;
+  fpsWindow += dt;
+  fpsFrames++;
+  if (fpsWindow >= 0.5) {
+    fps = Math.round(fpsFrames / fpsWindow);
+    fpsWindow = 0;
+    fpsFrames = 0;
+  }
+  if (running && !paused && !document.hidden) update(dt);
+  if (renderer && scene && camera && !document.hidden) renderer.render(scene, camera);
 }
 
 function bindControls() {
   document.querySelectorAll("[data-control]").forEach((button) => {
     const name = button.dataset.control;
-    const release = () => { controls[name] = false; button.classList.remove("is-active"); };
+    const release = () => {
+      controls[name] = false;
+      button.classList.remove("is-active");
+    };
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       if (!running || paused) return;
@@ -318,44 +598,135 @@ function bindControls() {
       button.classList.add("is-active");
       button.setPointerCapture?.(event.pointerId);
     });
-    ["pointerup", "pointercancel", "lostpointercapture", "pointerleave"].forEach((type) => button.addEventListener(type, release));
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) => button.addEventListener(type, release));
   });
 
   const keyMap = {
     ArrowLeft: "left", a: "left", A: "left",
     ArrowRight: "right", d: "right", D: "right",
-    ArrowUp: "throttle", w: "throttle", W: "throttle", " ": "throttle"
+    ArrowUp: "throttle", w: "throttle", W: "throttle", " ": "throttle",
+    ArrowDown: "brake", s: "brake", S: "brake"
   };
   window.addEventListener("keydown", (event) => {
     const name = keyMap[event.key];
+    if (event.key === "Escape" || event.key.toLowerCase() === "p") {
+      if (running) { event.preventDefault(); pauseMission(); }
+      return;
+    }
     if (!name || !running || paused) return;
     event.preventDefault();
+    if (name === "left") controls.right = false;
+    if (name === "right") controls.left = false;
     controls[name] = true;
   });
   window.addEventListener("keyup", (event) => {
     const name = keyMap[event.key];
     if (name) controls[name] = false;
   });
-  window.addEventListener("blur", () => { controls.left = controls.right = controls.throttle = false; });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && running && !paused) pauseMission();
+  window.addEventListener("blur", clearControls);
+  window.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.altKey || event.ctrlKey) clearControls();
   });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && running && !paused) pauseMission(true);
+  });
+}
+
+function runSelfTests() {
+  return {
+    "five-navigation-gates": { pass: gateData.length === 5, detail: "Misi memiliki tepat lima checkpoint." },
+    "safe-gate-clearance": { pass: CONFIG.gateTolerance + CONFIG.shipHalfWidth < CONFIG.gateHalfWidth, detail: "Batas lolos memberi ruang untuk lebar kapal." },
+    "speed-reward": { pass: checkpointScore(CONFIG.maxSpeed) > checkpointScore(4), detail: "Kecepatan lebih tinggi memberi skor checkpoint lebih besar." },
+    "clear-win-condition": { pass: missionOutcome(4) === "success" && missionOutcome(3) === "failure", detail: "Empat checkpoint cukup untuk berhasil; tiga tidak cukup." },
+    "time-limit": { pass: CONFIG.missionTime >= 80, detail: "Batas waktu cukup untuk menyelesaikan lima checkpoint." }
+  };
+}
+
+function sendAction(action) {
+  if (typeof action === "string") {
+    if (action === "start" || action === "restart") startMission();
+    else if (action === "pause") pauseMission(true);
+    else if (action === "resume") pauseMission(false);
+    else if (action === "release") clearControls();
+    else if (controls[action] !== undefined) controls[action] = true;
+    return true;
+  }
+  if (action && action.control && controls[action.control] !== undefined) {
+    controls[action.control] = !!action.pressed;
+    return true;
+  }
+  return false;
+}
+
+function exposeGameHooks() {
+  window.__omGame = {
+    getState: () => ({
+      selfId: "player-1",
+      players: { "player-1": { connected: true, x: ship ? ship.position.x : 0, y: 0, z: ship ? ship.position.z : 0 } },
+      phase: !modelReady ? "loading" : running ? (paused ? "paused" : "playing") : ui.result.classList.contains("is-hidden") ? "ready" : "finished",
+      result: !running && !ui.result.classList.contains("is-hidden") ? missionOutcome(passed) : null
+    }),
+    getStats: () => ({
+      fps,
+      drawCalls: renderer ? renderer.info.render.calls : 0,
+      triangles: renderer ? renderer.info.render.triangles : 0,
+      entities: gates.length * 2 + hazards.length + (ship ? 1 : 0),
+      tick
+    }),
+    sendAction,
+    runSelfTests,
+    tuning: {
+      get: () => ({ ...CONFIG }),
+      set: (id, value) => {
+        if (!(id in CONFIG) || !Number.isFinite(Number(value))) return false;
+        CONFIG[id] = Number(value);
+        return true;
+      }
+    }
+  };
+}
+
+function bindUi() {
+  ui.startBtn.addEventListener("click", startMission);
+  ui.pauseBtn.addEventListener("click", pauseMission);
+  ui.resumeBtn.addEventListener("click", () => pauseMission(false));
+  ui.restartBtn.addEventListener("click", startMission);
+  ui.audioBtn.addEventListener("click", () => {
+    initAudio();
+    setMuted(!audioMuted);
+    if (audioContext && audioContext.state === "suspended") audioContext.resume().catch(() => {});
+  });
+  bindControls();
+}
+
+async function initHostSdk() {
+  const sdk = window.OpenDesignGameSDK;
+  try {
+    await sdk?.init?.();
+    sdk?.lifecycle?.firstFrameReady?.();
+    sdk?.lifecycle?.ready?.();
+    sdk?.platform?.onAudioChange?.((enabled) => setMuted(!enabled));
+    sdk?.platform?.onPauseChange?.((hostPaused) => {
+      if (running) pauseMission(!!hostPaused);
+    });
+  } catch (_) {
+    // The standalone website remains fully playable without a host SDK.
+  }
 }
 
 try {
   setupScene();
-  bindControls();
-  ui.startBtn.addEventListener("click", startMission);
-  ui.pauseBtn.addEventListener("click", pauseMission);
-  ui.resumeBtn.addEventListener("click", pauseMission);
-  ui.restartBtn.addEventListener("click", startMission);
-  window.addEventListener("resize", resize, { passive: true });
+  bindUi();
+  exposeGameHooks();
   updateHud();
+  initHostSdk();
+  if ("ResizeObserver" in window) new ResizeObserver(resize).observe(mount);
+  window.addEventListener("resize", resize, { passive: true });
   requestAnimationFrame(animate);
 } catch (error) {
   console.error("Captain Mission could not start:", error);
   mount.innerHTML = '<div style="padding:24px;color:#fff;text-align:center">Simulasi 3D tidak dapat dijalankan di browser ini. Coba perbarui browser atau aktifkan WebGL.</div>';
-  ui.start.classList.remove("is-hidden");
+  ui.asset.textContent = "WebGL atau modul 3D tidak tersedia di browser ini.";
   ui.startBtn.disabled = true;
   ui.startBtn.textContent = "WEBGL TIDAK TERSEDIA";
 }

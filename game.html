@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#06111c">
   <title>Captain Mission · ORENTARA</title>
-  <meta name="description" content="Mainkan Captain Mission, mini game navigasi kapal ORENTARA. Kendalikan kapal dan lewati gerbang pelayaran.">
+  <meta name="description" content="Mainkan Captain Mission, simulasi navigasi kapal ORENTARA. Kendalikan kapal, lewati gerbang navigasi, dan capai pelabuhan tujuan.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=25">
-  <link rel="stylesheet" href="css/game.css?v=1">
+  <link rel="stylesheet" href="css/game.css?v=2">
 </head>
 <body class="game-page">
   <a class="skip" href="#gameMain">Lewati ke game</a>
@@ -27,7 +27,7 @@
   </header>
 
   <main id="gameMain" class="game-shell">
-    <div id="gameCanvas" class="game-canvas" role="img" aria-label="Simulasi 3D kapal ORENTARA di laut"></div>
+    <div id="gameCanvas" class="game-canvas" role="img" aria-label="Simulasi 3D kapal ORENTARA berlayar di laut"></div>
     <div class="game-skyline" aria-hidden="true"></div>
 
     <div class="game-hud" aria-live="polite">
@@ -39,7 +39,13 @@
         <div class="hud-stat"><span>KECEPATAN</span><strong id="speedValue">0 <small>kn</small></strong></div>
         <div class="hud-stat"><span>CHECKPOINT</span><strong id="checkpointValue">0/5</strong></div>
         <div class="hud-stat"><span>SKOR</span><strong id="scoreValue">0000</strong></div>
+        <div class="hud-stat"><span>WAKTU</span><strong id="timeValue">1:35</strong></div>
       </div>
+    </div>
+
+    <div class="hud-actions">
+      <button class="audio-button" id="audioBtn" type="button" aria-label="Matikan suara" title="Suara">♫</button>
+      <button class="pause-button" id="pauseBtn" type="button" aria-label="Jeda permainan" title="Jeda">Ⅱ</button>
     </div>
 
     <div class="mission-strip">
@@ -48,33 +54,35 @@
       <span class="mission-progress" id="missionProgress">0%</span>
     </div>
 
-    <button class="pause-button" id="pauseBtn" type="button" aria-label="Jeda permainan" title="Jeda">Ⅱ</button>
-
     <div class="game-controls" aria-label="Kontrol kapal">
       <div class="steer-controls">
         <button class="control-button" type="button" data-control="left" aria-label="Belok kiri">←</button>
         <button class="control-button" type="button" data-control="right" aria-label="Belok kanan">→</button>
       </div>
-      <button class="throttle-button" type="button" data-control="throttle">
-        <span class="throttle-icon">▲</span><span>MAJU</span>
-      </button>
+      <div class="drive-controls">
+        <button class="brake-button" type="button" data-control="brake" aria-label="Kurangi kecepatan">REM</button>
+        <button class="throttle-button" type="button" data-control="throttle" aria-label="Majukan kapal">
+          <span class="throttle-icon">▲</span><span>MAJU</span>
+        </button>
+      </div>
     </div>
 
-    <div class="keyboard-hint">KEYBOARD <b>W / ↑</b> MAJU <i>·</i> <b>A / ←</b> KIRI <i>·</i> <b>D / →</b> KANAN</div>
+    <div class="keyboard-hint">KEYBOARD <b>W / ↑</b> MAJU <i>·</i> <b>S / ↓</b> REM <i>·</i> <b>A / ←</b> KIRI <i>·</i> <b>D / →</b> KANAN</div>
 
     <section class="game-panel" id="startPanel">
       <div class="game-card">
         <p class="game-eyebrow"><span></span> ORENTARA EXPERIENCE</p>
         <h1>CAPTAIN<br><em>MISSION</em></h1>
-        <p class="game-intro-copy">Ambil kendali kapal ORENTARA. Jaga haluan, atur kecepatan, dan lewati setiap gerbang navigasi sampai tujuan.</p>
+        <p class="game-intro-copy">Ambil kendali kapal ORENTARA. Atur kecepatan, jaga haluan, lewati lima gerbang navigasi, dan capai pelabuhan tujuan.</p>
         <div class="mission-brief">
-          <div><span>01</span><p>Tekan <b>MAJU</b> untuk menjalankan kapal.</p></div>
-          <div><span>02</span><p>Gunakan tombol kiri dan kanan untuk mengatur haluan.</p></div>
-          <div><span>03</span><p>Lewati celah di antara dua buoy pada setiap checkpoint.</p></div>
+          <div><span>01</span><p>Tekan <b>MAJU</b> untuk menjalankan kapal. Gunakan <b>REM</b> untuk mengurangi kecepatan.</p></div>
+          <div><span>02</span><p>Atur haluan dengan tombol kiri dan kanan. Kapal memiliki momentum, jadi belok secara bertahap.</p></div>
+          <div><span>03</span><p>Lewati celah di antara buoy merah dan hijau pada setiap checkpoint. Hindari rintangan laut.</p></div>
         </div>
+        <p class="asset-status" id="assetStatus">Memuat model 3D kapal ORENTARA...</p>
         <div class="game-card-footer">
           <span>ESTIMASI 1–2 MENIT</span>
-          <button class="game-primary" id="startBtn" type="button">MULAI MISI <span>↗</span></button>
+          <button class="game-primary" id="startBtn" type="button" disabled>MEMUAT KAPAL...</button>
         </div>
       </div>
     </section>
@@ -94,19 +102,22 @@
         <h2 id="resultTitle">MISI<br><em>SELESAI</em></h2>
         <p class="game-intro-copy" id="resultCopy">Perjalanan selesai.</p>
         <div class="result-score"><span>SKOR AKHIR</span><strong id="finalScore">0000</strong></div>
+        <div class="result-best"><span>REKOR TERBAIK</span><strong id="bestScore">0000</strong></div>
         <button class="game-primary game-primary-wide" id="restartBtn" type="button">MAIN LAGI <span>↻</span></button>
       </div>
     </section>
 
     <div class="game-toast" id="gameToast" role="status" aria-live="polite"></div>
-    <div class="game-bottom-note">SIMULASI NAVIGASI · ORE CARRIER 11.200 DWT</div>
+    <div class="game-bottom-note">SIMULASI EDUKATIF · BUKAN ALAT NAVIGASI NYATA</div>
   </main>
 
   <script type="importmap">
     { "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
     } }
   </script>
-  <script type="module" src="js/captain-mission.js?v=1"></script>
+  <script src="data/orentara-data.js?v=25"></script>
+  <script type="module" src="js/captain-mission.js?v=2"></script>
 </body>
 </html>
