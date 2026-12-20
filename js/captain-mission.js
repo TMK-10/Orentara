@@ -4,6 +4,7 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { Water } from "three/addons/objects/Water.js";
 import { Sky } from "three/addons/objects/Sky.js";
 import { gradeShip } from "./ship-stage.js?v=27";
+import { createCoastalEnvironment } from "./coastal-environment.js?v=1";
 
 const mount = document.getElementById("gameCanvas");
 const $ = (id) => document.getElementById(id);
@@ -37,7 +38,7 @@ const ui = {
   startBtn: $("startBtn"), resumeBtn: $("resumeBtn"), restartBtn: $("restartBtn")
 };
 
-let renderer, scene, camera, ship, sea, sky, islandGroup;
+let renderer, scene, camera, ship, sea, sky, coastalEnvironment;
 let running = false, paused = false, modelReady = false, fallbackModel = false, gameResult = null;
 let speed = 0, score = 0, passed = 0, missed = 0, timeRemaining = CONFIG.missionTime;
 let yaw = 0, rudder = 0, elapsed = 0, lastTime = 0, lastHud = 0, toastTimer = 0, tick = 0;
@@ -105,22 +106,11 @@ function buildSky() {
 }
 
 function buildIslands() {
-  islandGroup = new THREE.Group();
-  const palettes = ["#6b8d91", "#78999a", "#5e7e86"];
-  const positions = [
-    [-65, 175, 26, 42], [72, 260, 30, 48], [-78, 405, 34, 50],
-    [76, 545, 28, 43], [-92, 690, 36, 55], [94, 780, 30, 48]
-  ];
-  positions.forEach((p, i) => {
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(p[2], p[3], 6), material(palettes[i % palettes.length], 1, 0));
-    hill.position.set(p[0], SEA_Y + p[3] * 0.48, p[1]);
-    hill.rotation.y = i * 0.7;
-    islandGroup.add(hill);
-    const shoulder = new THREE.Mesh(new THREE.ConeGeometry(p[2] * 0.72, p[3] * 0.62, 6), material(palettes[(i + 1) % palettes.length], 1, 0));
-    shoulder.position.set(p[0] + (i % 2 ? -13 : 12), SEA_Y + p[3] * 0.29, p[1] + 13);
-    islandGroup.add(shoulder);
+  coastalEnvironment = createCoastalEnvironment(scene, {
+    seaLevel: SEA_Y,
+    mobile: isMobile,
+    reduceMotion
   });
-  scene.add(islandGroup);
 }
 
 function addBuoy(x, z, color) {
@@ -584,6 +574,7 @@ function animate(time) {
     fpsFrames = 0;
   }
   if (running && !paused && !document.hidden) update(dt);
+  if (coastalEnvironment && !document.hidden) coastalEnvironment.update(ship ? ship.position : null, time * 0.001);
   if (renderer && scene && camera && !document.hidden) renderer.render(scene, camera);
 }
 
