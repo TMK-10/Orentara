@@ -135,6 +135,12 @@ export function gradeShip(root) {
       /* tekstur detail: pelat dek dan panel dinding akomodasi */
       if (/^M00_Soft_Cloud/.test(m.name)) { m.color.set("#e8e6e1"); m.roughness = 0.7; addTriplanar(m, deckTexture(), 1 / 12); } /* dek dan atap anjungan: putih dengan pelat */
       else if (/^\[Color_000\]|^\[0128_White\]/.test(m.name)) addTriplanar(m, wallTexture(), 1 / 11.2);
+      /* Kulit luar lambung: baja bercat dengan panel dan weathering yang tetap halus. */
+      if (/^I07_Midnight_Hue(?:\.\d+)?$|^A06_Ruby_Spark(?:\.\d+)?$/.test(m.name)) {
+        m.roughness = Math.max(m.roughness ?? 0.5, 0.62);
+        m.metalness = Math.min(m.metalness ?? 0, 0.12);
+        addTriplanar(m, hullTexture(), 1 / 12);
+      }
       m.needsUpdate = true;
     }
   });
@@ -191,6 +197,72 @@ function wallTexture() {
   _wallTex = finishTex(c);
   return _wallTex;
 }
+
+/* Kulit luar lambung: variasi cat, sambungan pelat, jejak las, goresan halus,
+   dan aliran karat tipis. Tekstur netral dikalikan dengan warna material asal
+   agar identitas navy dan merah antifouling tetap terjaga. */
+let _hullTex;
+function hullTexture() {
+  if (_hullTex) return _hullTex;
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const g = c.getContext("2d"), r = rng(83);
+  noiseFill(g, 512, 512, 83, 246, 14);
+
+  /* variasi lapisan cat yang sangat halus, bukan pola berulang yang kontras */
+  for (let i = 0; i < 34; i++) {
+    const x = r() * 512, y = r() * 512, rad = 18 + r() * 70;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, "rgba(70,90,108," + (0.025 + r() * 0.035) + ")");
+    gr.addColorStop(1, "rgba(70,90,108,0)");
+    g.fillStyle = gr;
+    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+
+  /* sambungan pelat baja: panel kira-kira 6 m x 3 m pada skala triplanar 1:12 */
+  g.lineWidth = 2;
+  g.strokeStyle = "rgba(17,29,42,0.32)";
+  for (let y = 0; y <= 512; y += 128) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke();
+  }
+  for (let x = 0; x <= 512; x += 256) {
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke();
+  }
+
+  /* highlight tipis di sisi las agar sambungan tidak tampak seperti garis cetak */
+  g.lineWidth = 1;
+  g.strokeStyle = "rgba(229,237,242,0.24)";
+  for (let y = 2; y <= 512; y += 128) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke();
+  }
+  for (let x = 2; x <= 512; x += 256) {
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke();
+  }
+
+  /* bekas aliran air dan karat sangat tipis di sekitar sambungan */
+  g.lineCap = "round";
+  for (let i = 0; i < 38; i++) {
+    const x = r() * 512, y = 70 + r() * 360, len = 14 + r() * 95;
+    const gr = g.createLinearGradient(x, y, x + (r() - 0.5) * 2, y + len);
+    gr.addColorStop(0, "rgba(126,75,48," + (0.07 + r() * 0.07) + ")");
+    gr.addColorStop(0.35, "rgba(126,75,48," + (0.035 + r() * 0.035) + ")");
+    gr.addColorStop(1, "rgba(126,75,48,0)");
+    g.strokeStyle = gr;
+    g.lineWidth = 0.7 + r() * 1.5;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 2, y + len); g.stroke();
+  }
+
+  /* goresan pemakaian dan titik aus yang jarang */
+  for (let i = 0; i < 150; i++) {
+    const x = r() * 512, y = r() * 512, len = 2 + r() * 16;
+    g.strokeStyle = "rgba(225,233,238," + (0.035 + r() * 0.07) + ")";
+    g.lineWidth = 0.35 + r() * 0.7;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y + (r() - 0.5) * 1.4); g.stroke();
+  }
+
+  _hullTex = finishTex(c);
+  return _hullTex;
+}
+
 function finishTex(c) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
