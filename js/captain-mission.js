@@ -18,8 +18,8 @@ const CONFIG = {
   acceleration: 3.2,
   coastDeceleration: 1.05,
   brakeDeceleration: 6.2,
-  rudderRate: 0.92,
-  yawLimit: 0.58,
+  rudderRate: 0.48,
+  yawLimit: 0.48,
   worldSpeedScale: 0.78,
   missionTime: 95,
   gateHalfWidth: 9.5,
@@ -326,7 +326,7 @@ function updateHud() {
   ui.progress.textContent = Math.round((passed + missed) / gateData.length * 100) + "%";
   const next = gates.find((gate) => !gate.done);
   if (next) {
-    const distance = Math.max(0, Math.round(next.z - ship.position.z));
+    const distance = Math.max(0, Math.round(next.z - (ship ? ship.position.z : 0)));
     ui.mission.textContent = "Gerbang " + (next.index + 1) + " · " + distance + " m";
   } else {
     ui.mission.textContent = "Arahkan kapal ke pelabuhan tujuan";
