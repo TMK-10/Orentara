@@ -11,7 +11,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=25">
   <link rel="stylesheet" href="css/game.css?v=2">
-</head>
+<style>
+.game-card {max-height:90dvh;overflow-y:auto}
+.voyage-tools {display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:12px 0 6px;color:#e4faff;font:600 14px Inter,sans-serif}
+.voyage-tools select,#changeMode {background:#103145;color:#e4faff;border:1px solid #47828b;border-radius:9px;padding:10px;font:inherit;cursor:pointer}
+#changeMode {margin-top:10px;width:100%}
+#rules {font:600 13px/1.45 Inter,sans-serif;color:#66e1d2;margin:0 0 10px}
+#music {accent-color:#63e7db}
+</style></head>
 <body class="game-page">
   <a class="skip" href="#gameMain">Lewati ke game</a>
   <header class="topbar solid game-topbar">
@@ -73,7 +80,8 @@
       <div class="game-card">
         <p class="game-eyebrow"><span></span> ORENTARA EXPERIENCE</p>
         <h1>CAPTAIN<br><em>MISSION</em></h1>
-        <p class="game-intro-copy">Ambil kendali kapal ORENTARA. Atur kecepatan, jaga haluan, lewati lima gerbang navigasi, dan capai pelabuhan tujuan.</p>
+        <div class="voyage-tools"><select id="voyage" aria-label="Mode permainan"><option value="practice">Latihan</option><option selected value="standard">Misi Kapten</option><option value="expert">Ahli</option></select><label><input id="music" type="checkbox" checked> Musik</label></div>
+        <p id="rules" aria-live="polite"></p>
         <div class="mission-brief">
           <div><span>01</span><p>Tekan <b>MAJU</b> untuk menjalankan kapal. Gunakan <b>REM</b> untuk mengurangi kecepatan.</p></div>
           <div><span>02</span><p>Atur haluan dengan tombol kiri dan kanan. Kapal memiliki momentum, jadi belok secara bertahap.</p></div>
@@ -81,7 +89,7 @@
         </div>
         <p class="asset-status" id="assetStatus">Memuat model 3D kapal ORENTARA...</p>
         <div class="game-card-footer">
-          <span>ESTIMASI 1–2 MENIT</span>
+          <span>ORENTARA</span>
           <button class="game-primary" id="startBtn" type="button" disabled>MEMUAT KAPAL...</button>
         </div>
       </div>
@@ -104,6 +112,7 @@
         <div class="result-score"><span>SKOR AKHIR</span><strong id="finalScore">0000</strong></div>
         <div class="result-best"><span>REKOR TERBAIK</span><strong id="bestScore">0000</strong></div>
         <button class="game-primary game-primary-wide" id="restartBtn" type="button">MAIN LAGI <span>↻</span></button>
+        <button id="changeMode" type="button">Pilih mode</button>
       </div>
     </section>
 
@@ -118,6 +127,6 @@
     } }
   </script>
   <script src="data/orentara-data.js?v=25"></script>
-  <script type="module" src="js/captain-mission.js?v=4"></script>
+  <script type="module" src="js/captain-mission.js?v=5"></script>
 </body>
 </html>

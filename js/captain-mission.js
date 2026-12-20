@@ -63,6 +63,134 @@ const missionOutcome = (count, reachedHarbor = true, timedOut = false) => count 
 let bestScore = 0;
 try { bestScore = Number(localStorage.getItem("orentara-captain-best") || 0) || 0; } catch (_) {}
 
+// A ring of world-space foam particles retains the track through turns.
+function buildWake() {
+  const count = isMobile ? 600 : 1200;
+  const xyz = new Float32Array(count * 3);
+  const alpha = new Float32Array(count);
+  const particles = Array.from({length: count}, () => ({life: 0}));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(xyz, 3));
+  geometry.setAttribute("opacity", new THREE.BufferAttribute(alpha, 1));
+  const foam = new THREE.Points(geometry, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `
+      attribute float opacity;
+      varying float a;
+      void main(){
+        a = opacity;
+        vec4 p = modelViewMatrix * vec4(position,1.);
+        gl_Position = projectionMatrix * p;
+        gl_PointSize = clamp((150. + 180.*a)/max(1.,-p.z),1.,48.);
+      }`,
+    fragmentShader: `
+      varying float a;
+      void main(){
+        float d = length(gl_PointCoord - .5);
+        gl_FragColor = vec4(.83,.98,1.,a*(1.-smoothstep(.08,.5,d)));
+      }`
+  }));
+  foam.frustumCulled = false;
+  scene.add(foam);
+  let cursor = 0, carry = 0, stern, length, width;
+  return {
+    reset() {
+      const box = new THREE.Box3().setFromObject(ship);
+      stern = box.min.z;
+      length = box.max.z - stern;
+      width = clamp((box.max.x - box.min.x)*.45, 1, 2);
+      particles.forEach(p => p.life = 0);
+      alpha.fill(0);
+      geometry.attributes.opacity.needsUpdate = true;
+      carry = 0;
+    },
+    step(dt, travel) {
+      const power = speed / CONFIG.maxSpeed;
+      carry += travel * (reduceMotion ? 6 : isMobile ? 21 : 42);
+      const s = Math.sin(yaw), c = Math.cos(yaw);
+      while (carry >= 1) {
+        carry--;
+        const i = cursor++ % count, p = particles[i];
+        const side = Math.random() < .5 ? -1 : 1;
+        const bow = Math.random() < .36;
+        const offset = bow ? side*width : (Math.random()*2-1)*width;
+        const along = stern + (bow ? length*(.69+.12*Math.random()) : -Math.random()*.6);
+        xyz[i*3] = ship.position.x + along*s + offset*c;
+        xyz[i*3+2] = ship.position.z + along*c - offset*s;
+        p.drift = (bow ? side : Math.sign(offset))*(.5+Math.random())*power;
+        p.dx = c*p.drift - s*power;
+        p.dz = -s*p.drift - c*power;
+        p.life = p.duration = bow ? 1.55 : 2.7;
+        p.strength = (.22+.56*Math.random())*Math.sqrt(power);
+        p.spray = bow && !reduceMotion ? Math.random()*.34*power : 0;
+      }
+      for (let i=0; i<count; i++) {
+        const p = particles[i];
+        if (p.life <= 0) continue;
+        p.life = Math.max(0,p.life-dt);
+        xyz[3*i] += p.dx*dt;
+        xyz[3*i+2] += p.dz*dt;
+        xyz[3*i+1] = SEA_Y+.055+p.spray*Math.max(0,Math.sin(Math.min(1,(p.duration-p.life)*3)*Math.PI));
+        alpha[i] = p.strength*(p.life/p.duration)**1.5;
+      }
+      geometry.attributes.position.needsUpdate = geometry.attributes.opacity.needsUpdate = true;
+    }
+  };
+}
+let wake, mode = "standard", recordKey, surfFilter, musicBus, beat = 0, nextBeat = 0;
+const modes = {
+  practice: [0, 7.2, "Tanpa batas waktu · Capai pelabuhan"],
+  standard: [95, 7.2, "95 detik · Lewati minimal 4 gerbang"],
+  expert: [82, 5.5, "82 detik · Lewati semua gerbang dekat tengah"]
+};
+function chooseMode() {
+  mode = $("voyage").value;
+  [CONFIG.missionTime, CONFIG.gateTolerance, $("rules").textContent] = modes[mode];
+  recordKey = "orentara-captain-best" + (mode === "standard" ? "" : "-"+mode);
+  bestScore = 0;
+  try { bestScore = Number(localStorage.getItem(recordKey)) || 0; } catch {}
+}
+function tone(hz, at, duration, volume, bus = audioMaster, type = "sine") {
+  const voice = audioContext.createOscillator(), env = audioContext.createGain();
+  voice.type = type;
+  voice.frequency.value = hz;
+  env.gain.setValueAtTime(.00001, at);
+  env.gain.linearRampToValueAtTime(volume, at+.025);
+  env.gain.exponentialRampToValueAtTime(.00001, at+duration);
+  voice.connect(env).connect(bus);
+  voice.start(at);
+  voice.stop(at+duration);
+}
+function cue(notes, delay=.12) {
+  if (!audioContext || audioMuted) return;
+  notes.forEach((n,i) => tone(n,audioContext.currentTime+i*delay,.52,.065,audioMaster,"triangle"));
+}
+const harmony = [[146.83,220,293.66,369.99,440],[110,164.81,277.18,329.63,440],
+                 [123.47,185,246.94,293.66,369.99],[98,146.83,246.94,293.66,392]];
+function soundtrack(now) {
+  if (!musicBus || paused || !running || audioMuted || !$("music").checked) return;
+  if (nextBeat < now) nextBeat = now+.015;
+  while (nextBeat < now+.12) {
+    const chord = harmony[Math.floor(beat/8)%4];
+    if (beat%8 === 0) {
+      tone(chord[0],nextBeat,2.7,.046,musicBus,"triangle");
+      tone(chord[1],nextBeat,2.2,.029,musicBus);
+    }
+    const note = [2,3,4,3,1,2,4,3][beat%8];
+    if (beat%2 === 0 || speed>8) tone(chord[note],nextBeat,1.15,.031,musicBus);
+    if (beat%16 === 6) tone(chord[4]*1.5,nextBeat,1.8,.018,musicBus);
+    nextBeat += mode === "expert" ? .29 : .36;
+    beat++;
+  }
+}
+function mix() {
+  if (!audioContext || !musicBus) return;
+  const now = audioContext.currentTime, active = running && !paused;
+  musicBus.gain.setTargetAtTime(active && $("music").checked ? 1 : 0, now,.06);
+  audioAmbienceGain.gain.setTargetAtTime(active ? .055+.42*speed/CONFIG.maxSpeed : 0,now,.15);
+  surfFilter.frequency.setTargetAtTime(500+speed*115,now,.12);
+}
+
 function material(color, roughness = 0.78, metalness = 0.04) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
 }
@@ -253,6 +381,7 @@ function loadShipModel() {
 
 function setupScene() {
   scene = new THREE.Scene();
+  wake = buildWake();
   scene.background = new THREE.Color("#9bcfe0");
   buildSky();
   camera = new THREE.PerspectiveCamera(isMobile ? 55 : 47, 1, 0.1, 5000);
@@ -315,7 +444,7 @@ function updateHud() {
   ui.speed.innerHTML = Math.round(speed) + ' <small>kn</small>';
   ui.checkpoint.textContent = passed + "/5";
   ui.score.textContent = String(score).padStart(4, "0");
-  ui.time.textContent = formatTime(timeRemaining);
+  ui.time.textContent = mode === "practice" ? "∞" : formatTime(timeRemaining);
   ui.progress.textContent = Math.round((passed + missed) / gateData.length * 100) + "%";
   const next = gates.find((gate) => !gate.done);
   if (next) {
@@ -337,6 +466,8 @@ function resetMission() {
     ship.position.set(0, 0, 0);
     ship.rotation.set(0, ship.userData.fallback ? 0 : -Math.PI / 2, 0);
   }
+  wake.reset();
+  nextBeat = beat = 0;
   yaw = 0;
   rudder = 0;
   gameResult = null;
@@ -359,6 +490,7 @@ function resetMission() {
 
 function startMission() {
   if (!modelReady || !ship) return;
+  chooseMode();
   resetMission();
   running = true;
   paused = false;
@@ -382,6 +514,7 @@ function pauseMission(force) {
   ui.pauseBtn.setAttribute("aria-label", paused ? "Lanjutkan permainan" : "Jeda permainan");
   clearControls();
   if (audioEngineGain && audioContext) audioEngineGain.gain.setTargetAtTime(0.0001, audioContext.currentTime, 0.12);
+  mix();
   if (paused) window.OpenDesignGameSDK?.lifecycle?.gameplayStop?.();
   else {
     if (audioContext && audioContext.state === "suspended") audioContext.resume().catch(() => {});
@@ -395,12 +528,14 @@ function finishMission(timedOut = false) {
   paused = false;
   clearControls();
   const reachedHarbor = !timedOut && !!ship && ship.position.z >= 700;
-  const success = missionOutcome(passed, reachedHarbor, timedOut) === "success";
+  const success = reachedHarbor && passed >= ({practice:0, standard:4, expert:5})[mode];
+  mix();
+  cue(success ? [392,494,587,784] : [330,247,196]);
   gameResult = success ? "success" : "failure";
   if (success && passed === gateData.length) score += 250;
   if (score > bestScore) {
     bestScore = score;
-    try { localStorage.setItem("orentara-captain-best", String(bestScore)); } catch (_) {}
+    try { localStorage.setItem(recordKey, String(bestScore)); } catch (_) {}
   }
   ui.resultTitle.innerHTML = success ? "MISI<br><em>BERHASIL</em>" : "MISI<br><em>GAGAL</em>";
   ui.resultCopy.textContent = success
@@ -413,8 +548,8 @@ function finishMission(timedOut = false) {
   ui.pauseBtn.textContent = "Ⅱ";
   if (audioEngineGain && audioContext) audioEngineGain.gain.setTargetAtTime(0.0001, audioContext.currentTime, 0.12);
   window.OpenDesignGameSDK?.lifecycle?.gameplayStop?.();
-  window.OpenDesignGameSDK?.engagement?.submitScore?.(score);
-  showToast(success ? "Misi berhasil diselesaikan!" : "Waktu habis. Coba lagi, Kapten.");
+  if (mode === "standard") window.OpenDesignGameSDK?.engagement?.submitScore?.(score);
+  showToast(success ? "Misi berhasil diselesaikan!" : timedOut ? "Waktu habis. Coba lagi, Kapten." : "Jumlah gerbang belum cukup.");
 }
 
 let audioContext = null, audioMaster = null, audioAmbienceGain = null, audioEngineGain = null, audioEngineOsc = null, audioMuted = false;
@@ -428,6 +563,8 @@ function initAudio() {
     audioMaster.gain.value = audioMuted ? 0 : 0.7;
     audioMaster.connect(audioContext.destination);
 
+    musicBus = audioContext.createGain();
+    musicBus.connect(audioMaster);
     const buffer = audioContext.createBuffer(1, audioContext.sampleRate * 2, audioContext.sampleRate);
     const channel = buffer.getChannelData(0);
     for (let i = 0; i < channel.length; i++) channel[i] = (Math.random() * 2 - 1) * 0.16;
@@ -435,15 +572,16 @@ function initAudio() {
     noise.buffer = buffer;
     noise.loop = true;
     const lowPass = audioContext.createBiquadFilter();
+    surfFilter = lowPass;
     lowPass.type = "lowpass";
     lowPass.frequency.value = 480;
     audioAmbienceGain = audioContext.createGain();
-    audioAmbienceGain.gain.value = 0.022;
+    audioAmbienceGain.gain.value = 0;
     noise.connect(lowPass).connect(audioAmbienceGain).connect(audioMaster);
     noise.start();
 
     audioEngineOsc = audioContext.createOscillator();
-    audioEngineOsc.type = "sine";
+    audioEngineOsc.type = "triangle";
     audioEngineOsc.frequency.value = 48;
     audioEngineGain = audioContext.createGain();
     audioEngineGain.gain.value = 0.0001;
@@ -482,6 +620,8 @@ function playCheckpointSound() {
 function updateAudio() {
   if (!audioContext || !audioEngineOsc || !audioEngineGain) return;
   const now = audioContext.currentTime;
+  mix();
+  soundtrack(now);
   audioEngineOsc.frequency.setTargetAtTime(46 + speed * 3.2, now, 0.12);
   const target = running && !paused ? 0.008 + (speed / CONFIG.maxSpeed) * 0.014 : 0.0001;
   audioEngineGain.gain.setTargetAtTime(audioMuted ? 0.0001 : target, now, 0.18);
@@ -489,7 +629,7 @@ function updateAudio() {
 
 function update(dt) {
   elapsed += dt;
-  timeRemaining = Math.max(0, timeRemaining - dt);
+  if (mode !== "practice") timeRemaining = Math.max(0, timeRemaining - dt);
   const steerInput = steeringInput(controls.left, controls.right);
   rudder = damp(rudder, steerInput, 4.2, dt);
 
@@ -505,6 +645,7 @@ function update(dt) {
   ship.rotation.y = (ship.userData.fallback ? 0 : -Math.PI / 2) + yaw;
   ship.rotation.z = -rudder * 0.045 + Math.sin(elapsed * 1.12) * (reduceMotion ? 0.001 : 0.006);
 
+  wake.step(dt, travel);
   if (sea && !reduceMotion) sea.material.uniforms.time.value += dt * 0.42;
 
   hazards.forEach((hazard) => {
@@ -512,6 +653,7 @@ function update(dt) {
     if (Math.abs(ship.position.x - hazard.x) < 3.8) {
       hazard.hit = true;
       hazard.group.visible = false;
+      cue([135,82,52],.06);
       speed *= 0.42;
       score = Math.max(0, score - 50);
       showToast("Rintangan laut! Kecepatan berkurang · -50 poin");
@@ -531,6 +673,7 @@ function update(dt) {
       showToast("CHECKPOINT " + passed + "/5 · Berhasil dilewati!");
     } else {
       missed++;
+      cue([330,220]);
       score = Math.max(0, score - 35);
       showToast("Gerbang terlewat. Atur kembali haluanmu.");
     }
@@ -554,7 +697,7 @@ function update(dt) {
   );
   camera.lookAt(lookTarget);
 
-  if (timeRemaining <= 0 && running) finishMission(true);
+  if (mode !== "practice" && timeRemaining <= 0 && running) finishMission(true);
   if (performance.now() - lastHud > 120) {
     updateHud();
     lastHud = performance.now();
@@ -603,6 +746,7 @@ function bindControls() {
     ArrowDown: "brake", s: "brake", S: "brake"
   };
   window.addEventListener("keydown", (event) => {
+    if (event.target.tagName === "SELECT") return;
     const name = keyMap[event.key];
     if (event.key === "Escape" || event.key.toLowerCase() === "p") {
       if (running) { event.preventDefault(); pauseMission(); }
@@ -620,6 +764,7 @@ function bindControls() {
   });
   window.addEventListener("blur", clearControls);
   window.addEventListener("keydown", (event) => {
+    if (event.target.tagName === "SELECT") return;
     if (event.metaKey || event.altKey || event.ctrlKey) clearControls();
   });
   document.addEventListener("visibilitychange", () => {
@@ -689,8 +834,16 @@ function exposeGameHooks() {
 }
 
 function bindUi() {
+  chooseMode();
+  $("voyage").addEventListener("change", chooseMode);
+  $("music").addEventListener("change", mix);
+  $("changeMode").onclick = () => {
+    ui.result.classList.add("is-hidden");
+    ui.start.classList.remove("is-hidden");
+    $("voyage").focus();
+  };
   ui.startBtn.addEventListener("click", startMission);
-  ui.pauseBtn.addEventListener("click", pauseMission);
+  ui.pauseBtn.addEventListener("click", () => pauseMission());
   ui.resumeBtn.addEventListener("click", () => pauseMission(false));
   ui.restartBtn.addEventListener("click", startMission);
   ui.audioBtn.addEventListener("click", () => {
