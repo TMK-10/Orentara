@@ -152,3 +152,12 @@
 @media (min-width:701px) {
   .game-hud .hud-stats { margin-right:104px; }
 }
+
+.game-touch .game-controls { display:flex; }
+.game-touch .keyboard-hint, .game-touch .game-bottom-note { display:none; }
+@media (any-pointer:coarse) {
+  .game-controls { display:flex; }
+  .keyboard-hint, .game-bottom-note { display:none; }
+}
+.game-panel { overflow:auto; align-items:safe center; }
+.game-panel .game-card { max-height:calc(100dvh - 108px); }

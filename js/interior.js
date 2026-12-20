@@ -1,5 +1,4 @@
 import * as T from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 const navy=0x183347, ivory=0xe1e6dc, gold=0xffb431, steel=0x7894a1,
   teal=0x157d81, oak=0xb77943, glass=0x5ccfe2, black=0x0c1f2b;
@@ -163,26 +162,45 @@ function build(key) {
   return group;
 }
 
-export function createInterior(renderer,environment,host,onExit) {
-  const scene=new T.Scene(), camera=new T.PerspectiveCamera(38,1,.06,120);
-  scene.background=new T.Color(0x0b1c2b);
-  scene.environment=environment;
-  scene.environmentIntensity=.46;
-  const light=new T.DirectionalLight(0xfff4de,2.5);
-  light.position.set(-4,10,5);
-  light.castShadow=true;
-  Object.assign(light.shadow.camera,{left:-8,right:8,top:8,bottom:-8});
-  light.shadow.mapSize.setScalar(1024);
-  light.shadow.normalBias=.018;
-  scene.add(light,new T.HemisphereLight(0xe2f4ff,0x8ea3bc,1.3));
-  const orbit=new OrbitControls(camera,renderer.domElement);
-  orbit.enabled=false;
-  orbit.enablePan=false;
-  orbit.maxPolarAngle=Math.PI*.485;
-  orbit.minDistance=3;
-  orbit.maxDistance=55;
+// Cut only the stern of the combined SHIP mesh, in world metres.
+// The same moving planes mask the inset, the hull and the sun's depth pass.
+export function createInterior(scene,host,onExit) {
+  const width={value:0}, deck={value:16.95};
+  function mask(mat,inside){
+    const prior=mat.onBeforeCompile;
+    const key=mat.customProgramCacheKey();
+    mat.customProgramCacheKey=()=>key+"-stern-"+inside;
+    mat.onBeforeCompile=function(shader,renderer){
+      prior.call(this,shader,renderer);
+      shader.uniforms.cutWidth=width;
+      shader.uniforms.cutDeck=deck;
+      shader.vertexShader="varying vec3 vStern;\n"+shader.vertexShader.replace("#include <project_vertex>",
+        "#include <project_vertex>\nvStern=(modelMatrix*vec4(transformed,1.)).xyz;");
+      shader.fragmentShader="varying vec3 vStern; uniform float cutWidth,cutDeck;\n"+shader.fragmentShader.replace("#include <clipping_planes_fragment>",`
+        #include <clipping_planes_fragment>
+        float edge=abs(vStern.z)-cutWidth;
+        bool well=cutDeck<9. && vStern.x>2.2 && vStern.x<19.8 && abs(vStern.z)<6.4;
+        bool above=vStern.y>(well?cutDeck:max(9.72,cutDeck));
+        ${inside?"if(edge>=0.)discard;":"if(vStern.x<21.25 && above && edge<0.)discard;"}
+      `);
+    };
+    mat.needsUpdate=true;
+    return mat;
+  }
+  const depth=[false,true].map(inside=>mask(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),inside));
+  const seen=new WeakSet();
+  function prepare(root,inside){
+    root.traverse(m=>{
+      if(!m.isMesh)return;
+      m.customDepthMaterial=depth[+inside];
+      if(!seen.has(m.material)){
+        seen.add(m.material);
+        mask(m.material,inside);
+      }
+    });
+  }
   const cache=new Map();
-  let current=null;
+  let current=null, active=false, phase=0, delay=0, destination=null;
   const bar=document.createElement("div");
   bar.className="room-bar";
   bar.hidden=true;
@@ -197,36 +215,59 @@ export function createInterior(renderer,environment,host,onExit) {
   for(const [id,[name]] of Object.entries(rooms)){
     buttons.set(id,button(name,()=>host.dispatchEvent(new CustomEvent("visitroom",{detail:id}))));
   }
-  button("↩ Kapal",onExit);
-  function fit(){
-    if(!current)return;
-    camera.aspect=host.clientWidth/Math.max(1,host.clientHeight);
-    camera.updateProjectionMatrix();
-    const d=Math.max(17.5,21/Math.max(.42,camera.aspect));
-    orbit.target.set(0,.35,0);
-    camera.position.set(.33,current===cache.get("engine") ? 1.45 : .79,1).normalize().multiplyScalar(d).add(orbit.target);
-    orbit.update();
+  button("Tutup dek",onExit);
+  // x, floor level, scale in room coordinates, camera direction
+  const layout={
+    cabin:[12.8,16.94,1.77,1.03,1.46,[-1,1.45,.34]],
+    mess:[12.8,13.66,1.77,1.03,1.46,[-1,1.55,.34]],
+    bridge:[14.8,20.12,1.85,1.04,1.28,[-1,1.3,.32]],
+    engine:[11,7.38,1.67,1.32,1.74,[.28,1.94,1]]
+  };
+  function install(id){
+    if(current)scene.remove(current);
+    if(!cache.has(id)){
+      const room=build(id);
+      const [x,y,sx,sy,sz]=layout[id];
+      room.scale.set(sx,sy,sz);
+      room.position.set(x,y,0);
+      if(id!=="engine")room.rotation.y=-Math.PI/2;
+      prepare(room,true);
+      cache.set(id,room);
+    }
+    current=cache.get(id);
+    deck.value=layout[id][1]-.08;
+    scene.add(current);
   }
   return {
-    get active(){return !!current;},
-    open(key){
-      if(current)scene.remove(current);
-      if(!cache.has(key))cache.set(key,build(key));
-      current=cache.get(key);
-      scene.add(current);
-      orbit.enabled=true;
+    get active(){return active;},
+    attach(root){prepare(root.getObjectByName("SHIP")||root,false);},
+    open(id){
+      if(!active && !phase)delay=.68;
+      active=true;
+      destination=id;
+      if(!phase)install(id);
       bar.hidden=false;
-      for(const [id,b] of buttons)b.setAttribute("aria-pressed",String(key===id));
-      fit();
-      return rooms[key];
+      for(const [k,b] of buttons)b.setAttribute("aria-pressed",String(k===id));
+      return rooms[id];
     },
-    close(){
-      bar.hidden=true;
-      orbit.enabled=false;
-      if(current)scene.remove(current);
-      current=null;
+    view(aspect){
+      const [x,y,,,,dir]=layout[destination];
+      const target=new T.Vector3(x,y+.45,0);
+      const distance=Math.max(36,36/Math.max(.48,aspect));
+      return {target,pos:new T.Vector3(...dir).normalize().multiplyScalar(distance).add(target)};
     },
-    fit,
-    render(){renderer.render(scene,camera);}
+    close(){delay=0;active=false;bar.hidden=true;},
+    update(dt,reduced){
+      if(!current)return;
+      if(delay>0 && !reduced){delay-=dt;return;}
+      const switching=active && current!==cache.get(destination);
+      const step=reduced?1:dt*(switching ? 3 : active ? .86 : 1.6);
+      phase=T.MathUtils.clamp(phase+(active&&!switching?step:-step),0,1);
+      if(!phase){
+        if(switching)install(destination);
+        else if(!active){scene.remove(current);current=null;}
+      }
+      width.value=12.6*phase*phase*(3-2*phase);
+    }
   };
 }

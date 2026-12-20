@@ -3,7 +3,7 @@
    Klik lagi         -> panel side-rolling terbuka (atau tertutup)
    Klik muatan       -> kotak info "Nickel Ore"
    Koordinat di data memakai sumbu model kapal: x ke haluan, y ke kiri (port), z ke atas. */
-import { createInterior } from "./interior.js?v=1";
+import { createInterior } from "./interior.js?v=2";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -151,6 +151,8 @@ loader.load(M.src, (gltf) => {
   // SketchUp mengekspor sisi depan & belakang sebagai permukaan terpisah: tampilkan sisi depan saja
   root.traverse((o) => { if (o.isMesh) { o.material.side = THREE.FrontSide; o.castShadow = true; o.receiveShadow = true; } });
   gradeShip(root); /* warna, tekstur dek & akomodasi (sama dengan panggung lain) */
+  stern=root.getObjectByName("SHIP");
+  interior.attach(root);
   scene.add(root);
   addHawsePipes(scene, root);
   addRailings(scene, root);
@@ -280,16 +282,19 @@ const labels = titik.map((t) => {
   const pos = t.hold !== undefined ? ship(holds[t.hold].cx, -half - 1.5, 12.5) : ship(...t.pos);
   return { t, el: b, pos };
 });
-const interior = createInterior(renderer, scene.environment, box, goHome);
+let stern;
+const interior = createInterior(scene, box, goHome);
 const originalLabel = renderer.domElement.getAttribute("aria-label");
 function visitRoom(key) {
   closeOre();
   focused = -1;
   camTween = null;
-  controls.enabled = false;
+  controls.minDistance = 5;
   labelsEl.style.display = "none";
   $("#v3dAll").disabled = $("#v3dLabelBtn").disabled = true;
   const [title, info] = interior.open(key);
+  const view = interior.view(camera.aspect);
+  flyTo(view.pos, view.target, 1.15);
   renderer.domElement.setAttribute("aria-label", title + " · ilustrasi 3D, seret untuk memutar dan gulir untuk zoom");
   setHint(title + " · Ilustrasi 3D");
   const t = titik.find(t => t.id === (key === "engine" ? "mesin" : "akomodasi"));
@@ -298,7 +303,7 @@ function visitRoom(key) {
 function leaveRoom() {
   if (!interior.active) return;
   interior.close();
-  controls.enabled = true;
+  controls.minDistance = 12;
   labelsEl.style.display = "";
   $("#v3dAll").disabled = $("#v3dLabelBtn").disabled = false;
   renderer.domElement.setAttribute("aria-label", originalLabel);
@@ -366,7 +371,15 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { down = null; return; }
   down = null;
   const h = pick(e);
-  if (!h) { closeOre(); return; }
+  if (!h) {
+    closeOre();
+    if (!interior.active && stern) {
+      const hit=ray.intersectObject(stern,true)[0];
+      if(hit && hit.point.x<21.25 && hit.point.y>=M.sarat_m)
+        visitRoom(hit.point.y>11.7?"cabin":"engine");
+    }
+    return;
+  }
   if (h.object.userData.oreHold !== undefined) { openOre(h.object.userData.oreHold, h.point.clone()); return; }
   const i = h.object.userData.hold;
   if (focused !== i) focusHold(i); else toggleHatch(i);
@@ -378,8 +391,12 @@ function resize() {
   const w = box.clientWidth, h = box.clientHeight;
   if (!w || !h) return;
   renderer.setSize(w, h, false);
-  interior.fit();
+
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  if(interior.active){
+    const view=interior.view(camera.aspect);
+    flyTo(view.pos,view.target,.35);
+  }
   if (!started) { camera.position.copy(homeView().pos); started = true; }
 }
 new ResizeObserver(resize).observe(box);
@@ -394,11 +411,7 @@ function frame() {
   if (!visible || document.hidden) return;
   const dt = Math.min(clock.getDelta(), 0.05);
 
-  if (interior.active) {
-    interior.render();
-    frameId = requestAnimationFrame(frame);
-    return;
-  }
+  interior.update(dt,reduceMotion);
   if (camTween) {
     camTween.t += dt / camTween.dur;
     const k = ease(Math.min(camTween.t, 1));
@@ -420,7 +433,7 @@ function frame() {
 
   // label HTML mengikuti posisi 3D
   const w = box.clientWidth, h = box.clientHeight;
-  labels.forEach((l) => {
+  if (!interior.active) labels.forEach((l) => {
     tmp.copy(l.pos).project(camera);
     const show = tmp.z > -1 && tmp.z < 1 && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05;
     l.el.style.display = show ? "" : "none";

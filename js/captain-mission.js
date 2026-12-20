@@ -8,7 +8,9 @@ import { createCoastalEnvironment } from "./coastal-environment.js?v=1";
 
 const mount = document.getElementById("gameCanvas");
 const $ = (id) => document.getElementById(id);
-const isMobile = window.matchMedia("(max-width: 700px)").matches;
+const touchDevice = navigator.maxTouchPoints > 0 || matchMedia("(any-pointer: coarse)").matches;
+document.documentElement.classList.toggle("game-touch", touchDevice);
+const isMobile = touchDevice || window.matchMedia("(max-width: 700px)").matches;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const DATA = window.ORENTARA || {};
 const SEA_Y = ((DATA.model3d && DATA.model3d.sarat_m) || 7.06) * 0.12;
@@ -200,8 +202,8 @@ function buildOcean() {
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   });
   sea = new Water(new THREE.PlaneGeometry(5000, 5000), {
-    textureWidth: isMobile ? 128 : 256,
-    textureHeight: isMobile ? 128 : 256,
+    textureWidth: 256,
+    textureHeight: 256,
     waterNormals: normals,
     sunDirection: new THREE.Vector3(-0.35, 0.82, -0.44).normalize(),
     sunColor: 0xf4f8ff,
@@ -403,8 +405,7 @@ function setupScene() {
   hazardData.forEach((item) => addHazard(item.x, item.z));
   buildHarbor();
 
-  renderer = new THREE.WebGLRenderer({ antialias: !isMobile, alpha: false, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.55));
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -425,7 +426,10 @@ function resize() {
   camera.aspect = width / height;
   camera.fov = camera.aspect < 0.9 ? 57 : 47;
   camera.updateProjectionMatrix();
-  renderer.setSize(width, height, false);
+  // Keep phone detail high while bounding the antialiased buffer on large tablets.
+  const ratio = Math.min(window.devicePixelRatio || 1, isMobile ? 2.5 : 1.55,
+    isMobile ? Math.sqrt(2600000 / (width * height)) : Infinity);
+  renderer.setDrawingBufferSize(width, height, ratio);
 }
 
 function showToast(message) {
