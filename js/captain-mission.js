@@ -682,8 +682,8 @@ function update(dt) {
   if (running && passed + missed === gateData.length && ship.position.z >= 700) finishMission(false);
 
   const mobileView = camera.aspect < 0.9;
-  const followDistance = mobileView ? 27 : 21;
-  const followHeight = mobileView ? 10.8 : 8.6;
+  const followDistance = mobileView ? 24 : 18.5;
+  const followHeight = mobileView ? 10 : 8;
   const cameraTarget = new THREE.Vector3(
     ship.position.x - Math.sin(yaw) * 4.5,
     SEA_Y + followHeight,
