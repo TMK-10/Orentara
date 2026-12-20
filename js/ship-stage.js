@@ -355,6 +355,7 @@ export function createStage(container, opts = {}) {
   Object.keys(su).forEach((k) => { skyEnv.material.uniforms[k].value = su[k].value; });
   envScene.add(skyEnv);
   scene.environment = pmrem.fromScene(envScene).texture;
+  pmrem.dispose();
   scene.environmentIntensity = 0.6; /* cahaya langit dikurangi, matahari dinaikkan: bayangan jadi tampak */
   const sun = new THREE.DirectionalLight("#fff6e8", 3.4);
   /* bayangan: matahari diarahkan ke tengah kapal, kamera bayangan cukup luas untuk seluruh kapal + bayangannya di air */
