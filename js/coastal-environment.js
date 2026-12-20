@@ -202,39 +202,44 @@ function createVegetation(config, seaLevel, mobile) {
   if (!treePositions.length && !bushPositions.length) return group;
 
   const dummy = new THREE.Object3D();
-  const trunkGeometry = new THREE.CylinderGeometry(0.12, 0.19, 1.05, 5);
-  const crownGeometry = new THREE.ConeGeometry(0.78, 1.9, 5);
-  const trunkMaterial = new THREE.MeshStandardMaterial({ color: "#594b39", roughness: 1 });
-  const crownMaterials = [
-    new THREE.MeshStandardMaterial({ color: "#345c48", roughness: 1, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: "#476c50", roughness: 1, flatShading: true })
-  ];
+  if (treePositions.length) {
+    const trunkGeometry = new THREE.CylinderGeometry(0.12, 0.19, 1.05, 5);
+    const crownGeometry = new THREE.ConeGeometry(0.78, 1.9, 5);
+    const trunkMaterial = new THREE.MeshStandardMaterial({ color: "#594b39", roughness: 1 });
+    const crownMaterials = [
+      new THREE.MeshStandardMaterial({ color: "#345c48", roughness: 1, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: "#476c50", roughness: 1, flatShading: true })
+    ];
 
-  const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, treePositions.length);
-  const crowns = crownMaterials.map((mat) => new THREE.InstancedMesh(crownGeometry, mat,
-    treePositions.filter((tree) => tree.variant === crownMaterials.indexOf(mat)).length));
+    const crownCounts = [
+      treePositions.filter((tree) => tree.variant === 0).length,
+      treePositions.filter((tree) => tree.variant === 1).length
+    ];
+    const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, treePositions.length);
+    const crowns = crownMaterials.map((mat, index) => new THREE.InstancedMesh(crownGeometry, mat, crownCounts[index]));
+    let trunkIndex = 0;
+    const crownIndices = [0, 0];
 
-  let trunkIndex = 0;
-  const crownIndices = [0, 0];
-  treePositions.forEach((tree) => {
-    const s = tree.scale;
-    dummy.position.set(tree.x, tree.y + 0.52 * s, tree.z);
-    dummy.scale.set(s, s, s);
-    dummy.rotation.set(0, random() * Math.PI * 2, 0);
-    dummy.updateMatrix();
-    trunks.setMatrixAt(trunkIndex++, dummy.matrix);
+    treePositions.forEach((tree) => {
+      const s = tree.scale;
+      dummy.position.set(tree.x, tree.y + 0.52 * s, tree.z);
+      dummy.scale.set(s, s, s);
+      dummy.rotation.set(0, random() * Math.PI * 2, 0);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(trunkIndex++, dummy.matrix);
 
-    const crown = crowns[tree.variant];
-    dummy.position.set(tree.x, tree.y + 1.72 * s, tree.z);
-    dummy.scale.set(s, s, s);
-    dummy.updateMatrix();
-    crown.setMatrixAt(crownIndices[tree.variant]++, dummy.matrix);
-  });
+      const crown = crowns[tree.variant];
+      dummy.position.set(tree.x, tree.y + 1.72 * s, tree.z);
+      dummy.scale.set(s, s, s);
+      dummy.updateMatrix();
+      crown.setMatrixAt(crownIndices[tree.variant]++, dummy.matrix);
+    });
 
-  trunks.instanceMatrix.needsUpdate = true;
-  trunks.castShadow = !mobile;
-  crowns.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; mesh.castShadow = !mobile; });
-  group.add(trunks, ...crowns);
+    trunks.instanceMatrix.needsUpdate = true;
+    trunks.castShadow = !mobile;
+    crowns.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; mesh.castShadow = !mobile; });
+    group.add(trunks, ...crowns);
+  }
 
   if (bushPositions.length) {
     const bushGeometry = new THREE.IcosahedronGeometry(0.62, 0);
