@@ -84,7 +84,7 @@ function cloudTexture(THREE, seed) {
   return new THREE.CanvasTexture(c);
 }
 
-function addBackdrop(THREE, scene, baseY) {
+function addBackdrop(THREE, scene, baseY, { showClouds = true } = {}) {
   scene.add(mountainRing(THREE, {
     R: 7000, baseY, hMin: 500, hMax: 1500, seed: 11,
     colTop: "#8fb3d6", colBot: "#d3e7f5",
@@ -99,6 +99,10 @@ function addBackdrop(THREE, scene, baseY) {
   for (const [angle, seed] of [[0.45, 7], [-1.9, 8], [2.6, 9]]) {
     scene.add(harbourSilhouette(THREE, { R: 4000, baseY, angle, span: 0.5, seed }));
   }
+  /* Fallback layar kecil: hindari sprite awan transparan yang memunculkan
+     speckle warna pada sebagian driver WebGL mobile. Sky shader dan gunung
+     tetap aktif, jadi langit tetap bergradasi dan tidak menjadi hitam/kosong. */
+  if (!showClouds) return;
   const tex = [cloudTexture(THREE, 3), cloudTexture(THREE, 91)];
   const rand = rng(42);
   for (let k = 0; k < 18; k++) {
@@ -418,7 +422,7 @@ export function createStage(container, opts = {}) {
   water.position.y = D.model3d.sarat_m;
   water.material.uniforms.size.value = 6;
   scene.add(water);
-  addBackdrop(THREE, scene, D.model3d.sarat_m);
+  addBackdrop(THREE, scene, D.model3d.sarat_m, { showClouds: !mobile });
 
   /* cahaya + lingkungan dari langit */
   const pmrem = new THREE.PMREMGenerator(renderer);
