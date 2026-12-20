@@ -17,7 +17,7 @@
 
 html { scroll-padding-top: 82px; }
 body { background-color: var(--bg); background-image: radial-gradient(ellipse at 78% 4%, rgba(36, 91, 117, .18), transparent 34rem), linear-gradient(180deg, #071421 0%, #091725 54%, #06111b 100%); }
-body::selection { background: rgba(103, 201, 210, .3); color: #fff; }
+::selection { background: rgba(103, 201, 210, .3); color: #fff; }
 :focus-visible { outline: 2px solid var(--sand); outline-offset: 4px; border-radius: 5px; }
 
 .topbar { min-height: 66px; border-bottom: 1px solid transparent; }
