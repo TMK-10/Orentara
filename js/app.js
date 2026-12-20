@@ -37,7 +37,7 @@
     const a = el("article", { class: "chapter reveal" });
     a.innerHTML = `
       <div class="chapter-media">${c.video
-        ? `<video src="${esc(c.video)}" poster="${esc(c.gambar)}" muted loop playsinline autoplay preload="metadata" aria-label="${esc(c.alt)}"></video>`
+        ? `<video data-lazy-video src="${esc(c.video)}" poster="${esc(c.gambar)}" muted loop playsinline preload="none" aria-label="${esc(c.alt)}"></video>`
         : `<img src="${esc(c.gambar)}" alt="${esc(c.alt)}" loading="lazy" class="zoomable">`}</div>
       <div>
         <span class="chapter-bab">${esc(c.bab)}</span>
@@ -47,6 +47,22 @@
       </div>`;
     jl.append(a);
   });
+
+  /* Video perjalanan baru dimuat dan diputar saat mendekati viewport. */
+  const journeyVideos = [...jl.querySelectorAll("video[data-lazy-video]")];
+  if ("IntersectionObserver" in window) {
+    const videoIO = new IntersectionObserver((entries) => entries.forEach((entry) => {
+      const video = entry.target;
+      if (entry.isIntersecting && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        video.preload = "metadata";
+        const play = video.play();
+        if (play && typeof play.catch === "function") play.catch(() => {});
+      } else {
+        video.pause();
+      }
+    }), { rootMargin: "180px 0px" });
+    journeyVideos.forEach((video) => videoIO.observe(video));
+  }
 
   /* ---------- gambar teknik ---------- */
   const tabs = $("#drawTabs");
