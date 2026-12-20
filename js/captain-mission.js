@@ -55,6 +55,8 @@ const gates = [];
 const hazards = [];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const damp = (current, target, rate, dt) => current + (target - current) * (1 - Math.exp(-rate * dt));
+// GLB/camera view convention is mirrored from the control labels: invert the rudder input.
+const steeringInput = (left, right) => (left ? 1 : 0) - (right ? 1 : 0);
 const checkpointScore = (knots) => 100 + Math.round(knots * 6);
 const missionOutcome = (count, reachedHarbor = true, timedOut = false) => count >= 4 && reachedHarbor && !timedOut ? "success" : "failure";
 let bestScore = 0;
@@ -497,7 +499,7 @@ function updateAudio() {
 function update(dt) {
   elapsed += dt;
   timeRemaining = Math.max(0, timeRemaining - dt);
-  const steerInput = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
+  const steerInput = steeringInput(controls.left, controls.right);
   rudder = damp(rudder, steerInput, 4.2, dt);
 
   if (controls.brake) speed = Math.max(0, speed - CONFIG.brakeDeceleration * dt);
@@ -635,6 +637,7 @@ function bindControls() {
 
 function runSelfTests() {
   return {
+    "left-right-steering": { pass: steeringInput(true, false) === 1 && steeringInput(false, true) === -1, detail: "Input kiri dan kanan menghasilkan arah kemudi yang berlawanan dan sesuai label kontrol." },
     "five-navigation-gates": { pass: gateData.length === 5, detail: "Misi memiliki tepat lima checkpoint." },
     "safe-gate-clearance": { pass: CONFIG.gateTolerance + CONFIG.shipHalfWidth < CONFIG.gateHalfWidth, detail: "Batas lolos memberi ruang untuk lebar kapal." },
     "speed-reward": { pass: checkpointScore(CONFIG.maxSpeed) > checkpointScore(4), detail: "Kecepatan lebih tinggi memberi skor checkpoint lebih besar." },
