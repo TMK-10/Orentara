@@ -304,8 +304,8 @@ export function addHawsePipes(scene, hull) {
 
 export function createStage(container, opts = {}) {
   const mobile = window.matchMedia("(max-width: 760px)").matches;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.5 : 2));
+  const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.25 : 1.75));
   renderer.toneMapping = THREE.NeutralToneMapping; /* menjaga warna biru langit tidak memudar ke abu-abu */
   renderer.toneMappingExposure = opts.exposure ?? 0.55;
   container.append(renderer.domElement);
@@ -333,7 +333,7 @@ export function createStage(container, opts = {}) {
   /* laut */
   const normals = new THREE.TextureLoader().load("assets/textures/waternormals.jpg", (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
   const water = new Water(new THREE.PlaneGeometry(10000, 10000), {
-    textureWidth: mobile ? 256 : 512, textureHeight: mobile ? 256 : 512,
+    textureWidth: mobile ? 192 : 384, textureHeight: mobile ? 192 : 384,
     waterNormals: normals, sunDirection: sunDir.clone(), sunColor: 0xf2f8ff,
     waterColor: 0x0556b0, distortionScale: 2.4, fog: false,
   });
@@ -437,22 +437,30 @@ export function createStage(container, opts = {}) {
   new ResizeObserver(resize).observe(container);
   resize();
 
-  let running = true, onFrame = null;
+  let running = true, onFrame = null, rafId = null;
   const clock = new THREE.Clock();
   function loop() {
-    requestAnimationFrame(loop);
+    rafId = null;
+    if (!running || document.hidden) return;
     const dt = Math.min(clock.getDelta(), 0.05);
-    if (!running) return;
     water.material.uniforms.time.value += dt * 0.45;
     if (onFrame) onFrame(dt, clock.elapsedTime);
     renderer.render(scene, camera);
+    rafId = requestAnimationFrame(loop);
   }
-  loop();
+  function startLoop() {
+    if (rafId === null && running && !document.hidden) rafId = requestAnimationFrame(loop);
+  }
+  function stopLoop() {
+    if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+  }
+  document.addEventListener("visibilitychange", () => document.hidden ? stopLoop() : startLoop());
+  startLoop();
 
   return {
     THREE, scene, camera, renderer, holds, ready, setHatch,
     onFrame: (fn) => { onFrame = fn; },
-    setRunning: (v) => { running = v; },
+    setRunning: (v) => { running = !!v; running ? startLoop() : stopLoop(); },
     // layar sempit butuh kamera lebih jauh agar kapal tetap muat
     fit: () => (camera.aspect < 1 ? 1 + (1 - camera.aspect) * 1.5 : 1),
   };
