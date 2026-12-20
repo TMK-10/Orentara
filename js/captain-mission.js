@@ -102,7 +102,8 @@ function buildSky() {
   sky.material.depthWrite = false;
   sky.renderOrder = -1;
   scene.add(sky);
-  scene.fog = new THREE.Fog(0x9bcfe0, 260, 1100);
+  // Distant ridges remain visible through layered atmospheric haze instead of fading out too early.
+  scene.fog = new THREE.Fog(0x9bcfe0, 420, 2600);
 }
 
 function buildIslands() {
