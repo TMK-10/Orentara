@@ -216,7 +216,9 @@ function createVegetation(config, seaLevel, mobile) {
       treePositions.filter((tree) => tree.variant === 1).length
     ];
     const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, treePositions.length);
-    const crowns = crownMaterials.map((mat, index) => new THREE.InstancedMesh(crownGeometry, mat, crownCounts[index]));
+    const crowns = crownMaterials.map((mat, index) => crownCounts[index]
+      ? new THREE.InstancedMesh(crownGeometry, mat, crownCounts[index])
+      : null);
     let trunkIndex = 0;
     const crownIndices = [0, 0];
 
@@ -229,16 +231,18 @@ function createVegetation(config, seaLevel, mobile) {
       trunks.setMatrixAt(trunkIndex++, dummy.matrix);
 
       const crown = crowns[tree.variant];
-      dummy.position.set(tree.x, tree.y + 1.72 * s, tree.z);
-      dummy.scale.set(s, s, s);
-      dummy.updateMatrix();
-      crown.setMatrixAt(crownIndices[tree.variant]++, dummy.matrix);
+      if (crown) {
+        dummy.position.set(tree.x, tree.y + 1.72 * s, tree.z);
+        dummy.scale.set(s, s, s);
+        dummy.updateMatrix();
+        crown.setMatrixAt(crownIndices[tree.variant]++, dummy.matrix);
+      }
     });
 
     trunks.instanceMatrix.needsUpdate = true;
     trunks.castShadow = !mobile;
-    crowns.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; mesh.castShadow = !mobile; });
-    group.add(trunks, ...crowns);
+    crowns.filter(Boolean).forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; mesh.castShadow = !mobile; });
+    group.add(trunks, ...crowns.filter(Boolean));
   }
 
   if (bushPositions.length) {
