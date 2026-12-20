@@ -9,7 +9,7 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { Water } from "three/addons/objects/Water.js";
-import { gradeShip, addHawsePipes, addRailings } from "./ship-stage.js?v=23";
+import { gradeShip, addHawsePipes, addRailings } from "./ship-stage.js?v=25";
 
 const D = window.ORENTARA;
 const M = D.model3d;
@@ -25,10 +25,11 @@ const pop = $("#orePop");
 const list = $("#partList");
 const detail = $("#partDetail");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const mobile = window.matchMedia("(max-width: 700px)").matches;
 
 /* ---------- renderer, scene, kamera ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.35 : 1.75));
 renderer.toneMapping = THREE.NeutralToneMapping; /* sama dengan panggung 3D lain, supaya warna biru dan merah tidak bergeser */
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -41,7 +42,9 @@ const scene = new THREE.Scene();
 const SKY = new THREE.Color("#8cc3e4");
 scene.background = SKY;
 scene.fog = new THREE.Fog(SKY, 260, 900);
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+pmremGenerator.dispose();
 scene.environmentIntensity = 0.6;
 
 scene.add(new THREE.HemisphereLight("#cfe6ff", "#0b2a3a", 0.55));
@@ -71,11 +74,10 @@ camera.position.copy(HOME.pos);
 controls.target.copy(HOME.target);
 
 /* ---------- laut ---------- */
-const mobile = window.matchMedia("(max-width: 700px)").matches;
 // permukaan air bertekstur (sama dengan header & tab Pameran): peta normal bergerak + pantulan
 const waterNormals = new THREE.TextureLoader().load("assets/textures/waternormals.jpg", (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
 const sea = new Water(new THREE.PlaneGeometry(2400, 2400), {
-  textureWidth: mobile ? 256 : 512, textureHeight: mobile ? 256 : 512,
+  textureWidth: mobile ? 192 : 384, textureHeight: mobile ? 192 : 384,
   waterNormals, sunDirection: sunDir.clone(), sunColor: 0xf4faff,
   waterColor: 0x0b4258, distortionScale: 2.2, fog: true,
 });
@@ -176,6 +178,7 @@ loader.load(M.src, (gltf) => {
 
 /* ---------- animasi kamera ---------- */
 let camTween = null;
+controls.addEventListener("start", () => { camTween = null; });
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 function flyTo(pos, target, dur = 1.4) {
   if (reduceMotion) dur = 0.01;
@@ -339,6 +342,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
 let started = false;
 function resize() {
   const w = box.clientWidth, h = box.clientHeight;
+  if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
   if (!started) { camera.position.copy(homeView().pos); started = true; }
@@ -346,16 +350,14 @@ function resize() {
 new ResizeObserver(resize).observe(box);
 resize();
 
-let visible = true;
-new IntersectionObserver((en) => { visible = en[0].isIntersecting; }, { rootMargin: "100px" }).observe(box);
-
+let visible = true, frameId = null;
 const clock = new THREE.Clock();
 const tmp = new THREE.Vector3();
 const LIFT = 0.35; // naik sedikit sebelum menggelinding (animasi)
 function frame() {
-  requestAnimationFrame(frame);
+  frameId = null;
+  if (!visible || document.hidden) return;
   const dt = Math.min(clock.getDelta(), 0.05);
-  if (!visible) return;
 
   if (camTween) {
     camTween.t += dt / camTween.dur;
@@ -380,7 +382,7 @@ function frame() {
   const w = box.clientWidth, h = box.clientHeight;
   labels.forEach((l) => {
     tmp.copy(l.pos).project(camera);
-    const show = tmp.z < 1 && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05;
+    const show = tmp.z > -1 && tmp.z < 1 && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05;
     l.el.style.display = show ? "" : "none";
     if (show) l.el.style.transform = `translate(${(tmp.x * 0.5 + 0.5) * w}px, ${(-tmp.y * 0.5 + 0.5) * h}px)`;
   });
@@ -392,10 +394,22 @@ function frame() {
     pop.style.top = Math.max(8, Math.min(h - ph - 8, y - ph - 18)) + "px";
   }
 
-  sea.material.uniforms.time.value += dt * 0.45;
+  if (!reduceMotion) sea.material.uniforms.time.value += dt * 0.45;
   renderer.render(scene, camera);
+  frameId = requestAnimationFrame(frame);
 }
-frame();
+function startFrame() {
+  if (frameId === null && visible && !document.hidden) frameId = requestAnimationFrame(frame);
+}
+function stopFrame() {
+  if (frameId !== null) { cancelAnimationFrame(frameId); frameId = null; }
+}
+new IntersectionObserver((entries) => {
+  visible = entries[0].isIntersecting;
+  visible ? startFrame() : stopFrame();
+}, { rootMargin: "100px" }).observe(box);
+document.addEventListener("visibilitychange", () => document.hidden ? stopFrame() : startFrame());
+startFrame();
 
 // untuk mode pameran: buka-tutup otomatis bisa dipanggil dari luar
 window.orentara3D = { focusHold, toggleHatch, goHome, openOre, flyTo, ship };
