@@ -392,7 +392,7 @@ function frame() {
     pop.style.top = Math.max(8, Math.min(h - ph - 8, y - ph - 18)) + "px";
   }
 
-  sea.material.uniforms.time.value += dt * 0.45;
+  if (!reduceMotion) sea.material.uniforms.time.value += dt * 0.45;
   renderer.render(scene, camera);
   frameId = requestAnimationFrame(frame);
 }
