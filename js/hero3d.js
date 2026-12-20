@@ -1,5 +1,5 @@
 /* Header tab Detail Kapal: ORENTARA 3D berlayar pelan di laut senja */
-import { createStage, ship } from "./ship-stage.js?v=25";
+import { createStage, ship } from "./ship-stage.js?v=26";
 
 const el = document.getElementById("hero3d");
 const stage = createStage(el, { exposure: 0.62, sunPolar: 50, sunAzimuth: 225 });
