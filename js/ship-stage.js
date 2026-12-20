@@ -304,6 +304,7 @@ export function addHawsePipes(scene, hull) {
 
 export function createStage(container, opts = {}) {
   const mobile = window.matchMedia("(max-width: 760px)").matches;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.25 : 1.75));
   renderer.toneMapping = THREE.NeutralToneMapping; /* menjaga warna biru langit tidak memudar ke abu-abu */
@@ -443,7 +444,7 @@ export function createStage(container, opts = {}) {
     rafId = null;
     if (!running || document.hidden) return;
     const dt = Math.min(clock.getDelta(), 0.05);
-    water.material.uniforms.time.value += dt * 0.45;
+    if (!reduceMotion) water.material.uniforms.time.value += dt * 0.45;
     if (onFrame) onFrame(dt, clock.elapsedTime);
     renderer.render(scene, camera);
     rafId = requestAnimationFrame(loop);
