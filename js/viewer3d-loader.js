@@ -14,7 +14,7 @@ function showFailure(error) {
 function loadViewer() {
   if (requested || !target) return;
   requested = true;
-  import("./viewer3d.js?v=27").catch(showFailure);
+  import("./viewer3d.js?v=28").catch(showFailure);
 }
 
 if ("IntersectionObserver" in window && target) {

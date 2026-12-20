@@ -19,6 +19,14 @@
     #voyage-toggle:hover { border-color:var(--sand); }
     #ringkas .route-ship { display:none; }
   </style>
+<style>
+    .room-bar:not([hidden]) { position:absolute; z-index:5; bottom:10px; left:8px; right:8px; display:flex; justify-content:center; gap:4px; flex-wrap:wrap; }
+    .room-bar button { border:1px solid #617989; color:white; background:#091c2df5; border-radius:18px; font:600 12px/1.2 Inter,sans-serif; padding:10px; cursor:pointer; }
+    .room-bar button[aria-pressed=true] { background:#efd39c; color:#102333; border-color:#efd39c; }
+    .room-bar button:hover { border-color:#efd39c; }
+    .explorer-tools .chip:disabled { opacity:.45; cursor:default; }
+    @media(max-width:540px){.room-bar button{padding:9px 7px;font-size:11px}}
+  </style>
 </head>
 <body>
   <a class="skip" href="#spesifikasi">Lewati ke spesifikasi</a>
@@ -171,6 +179,8 @@
               </div>
             </div>
             <div class="explorer-tools">
+              <button type="button" class="chip" id="insideCrew">Lihat akomodasi</button>
+              <button type="button" class="chip" id="insideEngine">Lihat ruang mesin</button>
               <button type="button" class="chip" id="v3dReset">Tampilan kapal</button>
               <button type="button" class="chip" id="v3dAll" aria-pressed="false">Buka semua hatch</button>
               <button type="button" class="chip" id="v3dLabelBtn" aria-pressed="true">Label</button>
@@ -328,6 +338,6 @@
   <script src="js/app.js?v=25"></script>
   <script src="js/kiosk.js?v=25"></script>
   <script type="module" src="js/hero3d.js?v=27"></script>
-  <script type="module" src="js/viewer3d-loader.js?v=27"></script>
+  <script type="module" src="js/viewer3d-loader.js?v=28"></script>
 </body>
 </html>

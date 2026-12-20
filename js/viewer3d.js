@@ -3,6 +3,7 @@
    Klik lagi         -> panel side-rolling terbuka (atau tertutup)
    Klik muatan       -> kotak info "Nickel Ore"
    Koordinat di data memakai sumbu model kapal: x ke haluan, y ke kiri (port), z ke atas. */
+import { createInterior } from "./interior.js?v=1";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -219,6 +220,7 @@ detail.addEventListener("click", (e) => {
 function setHint(text) { hint.textContent = text; }
 
 function focusHold(i) {
+  leaveRoom();
   focused = i;
   const v = holdView(i); flyTo(v.pos, v.target);
   closeOre();
@@ -235,6 +237,7 @@ function toggleHatch(i, force) {
   updateAllBtn();
 }
 function goHome() {
+  leaveRoom();
   focused = -1; const v = homeView(); flyTo(v.pos, v.target); closeOre();
   setHint("Klik hatch cover untuk mendekat");
   showDetail(titik[0]);
@@ -249,6 +252,7 @@ $("#oreText").textContent = M.muatan.isi;
 $("#oreFacts").innerHTML = M.muatan.fakta.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
 $("#oreNote").textContent = M.muatan.catatan;
 function openOre(i, point) {
+  leaveRoom();
   oreHold = i;
   oreAnchor.copy(point || ship(holds[i].cx, 0, 9));
   $("#oreSub").textContent = `${M.muatan.subjudul} · Hold ${i + 1}`;
@@ -258,7 +262,7 @@ function openOre(i, point) {
 }
 function closeOre() { oreHold = -1; pop.classList.remove("show"); pop.hidden = true; }
 $("#oreClose").addEventListener("click", closeOre);
-box.addEventListener("keydown", (e) => { if (e.key === "Escape") closeOre(); });
+box.addEventListener("keydown", (e) => { if (e.key === "Escape") interior.active ? goHome() : closeOre(); });
 
 /* ---------- label 3D + daftar bagian ---------- */
 const labels = titik.map((t) => {
@@ -276,7 +280,36 @@ const labels = titik.map((t) => {
   const pos = t.hold !== undefined ? ship(holds[t.hold].cx, -half - 1.5, 12.5) : ship(...t.pos);
   return { t, el: b, pos };
 });
+const interior = createInterior(renderer, scene.environment, box, goHome);
+const originalLabel = renderer.domElement.getAttribute("aria-label");
+function visitRoom(key) {
+  closeOre();
+  focused = -1;
+  camTween = null;
+  controls.enabled = false;
+  labelsEl.style.display = "none";
+  $("#v3dAll").disabled = $("#v3dLabelBtn").disabled = true;
+  const [title, info] = interior.open(key);
+  renderer.domElement.setAttribute("aria-label", title + " · ilustrasi 3D, seret untuk memutar dan gulir untuk zoom");
+  setHint(title + " · Ilustrasi 3D");
+  const t = titik.find(t => t.id === (key === "engine" ? "mesin" : "akomodasi"));
+  showDetail({...t,nama:title,isi:info}, '<p class="state">Potongan konseptual. Tata letak dan ukuran bersifat ilustratif.</p>');
+}
+function leaveRoom() {
+  if (!interior.active) return;
+  interior.close();
+  controls.enabled = true;
+  labelsEl.style.display = "";
+  $("#v3dAll").disabled = $("#v3dLabelBtn").disabled = false;
+  renderer.domElement.setAttribute("aria-label", originalLabel);
+}
+box.addEventListener("visitroom", e => visitRoom(e.detail));
+$("#insideCrew").onclick = () => visitRoom("cabin");
+$("#insideEngine").onclick = () => visitRoom("engine");
 function select(t) {
+  if (t.id === "akomodasi") return visitRoom("cabin");
+  if (t.id === "mesin") return visitRoom("engine");
+  leaveRoom();
   if (t.hold !== undefined) {
     if (focused === t.hold) toggleHatch(t.hold); else focusHold(t.hold);
     return;
@@ -312,6 +345,7 @@ const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 let down = null;
 function pick(ev) {
+  if (interior.active) return null;
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
@@ -344,6 +378,7 @@ function resize() {
   const w = box.clientWidth, h = box.clientHeight;
   if (!w || !h) return;
   renderer.setSize(w, h, false);
+  interior.fit();
   camera.aspect = w / h; camera.updateProjectionMatrix();
   if (!started) { camera.position.copy(homeView().pos); started = true; }
 }
@@ -359,6 +394,11 @@ function frame() {
   if (!visible || document.hidden) return;
   const dt = Math.min(clock.getDelta(), 0.05);
 
+  if (interior.active) {
+    interior.render();
+    frameId = requestAnimationFrame(frame);
+    return;
+  }
   if (camTween) {
     camTween.t += dt / camTween.dur;
     const k = ease(Math.min(camTween.t, 1));
