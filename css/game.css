@@ -104,3 +104,51 @@
 @media (prefers-reduced-motion: reduce) {
   .game-primary, .control-button, .game-toast { transition: none; }
 }
+
+
+/* Captain Mission v2: actual ORENTARA GLB, touch-safe controls and compact HUD. */
+.hud-actions { position:absolute; top:84px; right:clamp(14px,3vw,34px); display:flex; gap:8px; z-index:4; }
+.hud-actions .pause-button { position:static; }
+.audio-button { width:42px; height:42px; display:grid; place-items:center; border:1px solid rgba(255,255,255,.3); border-radius:50%; color:#fff; background:rgba(5,22,36,.48); font:700 1.1rem var(--body); cursor:pointer; backdrop-filter:blur(8px); }
+.audio-button[aria-pressed="true"] { color:#ffe0a1; border-color:#e8b95e; }
+.asset-status { min-height:18px; margin:-7px 0 12px; color:#eec77e; font-size:.68rem; letter-spacing:.04em; }
+.game-primary:disabled { opacity:.55; cursor:wait; filter:grayscale(.25); }
+.drive-controls { display:flex; align-items:flex-end; gap:9px; pointer-events:none; }
+.brake-button { pointer-events:auto; min-width:66px; height:62px; border:1px solid rgba(255,255,255,.32); border-radius:18px; color:#f4d8d3; background:rgba(72,25,27,.68); font:800 .66rem var(--body); letter-spacing:.1em; box-shadow:0 8px 24px rgba(0,0,0,.2); backdrop-filter:blur(8px); touch-action:none; user-select:none; -webkit-user-select:none; cursor:pointer; }
+.brake-button:active, .brake-button.is-active { background:#c75b4f; color:#fff; transform:translateY(1px); }
+.result-best { display:flex; justify-content:space-between; align-items:center; padding:12px 0 2px; }
+.result-best span { color:#9db3bf; font-size:.6rem; font-weight:800; letter-spacing:.14em; }
+.result-best strong { color:#d7e4eb; font:400 1.45rem var(--display); }
+@media (max-width:700px) {
+  .hud-actions { top:74px; right:12px; gap:6px; }
+  .hud-actions .pause-button, .audio-button { width:36px; height:36px; }
+  .hud-stats { gap:5px; }
+  .hud-stat { padding:6px 7px; }
+  .hud-stat span { font-size:.43rem; letter-spacing:.06em; }
+  .hud-stat strong { font-size:1.12rem; }
+  .hud-stat small { font-size:.54rem; }
+  .mission-strip { right:12px; }
+  .game-controls { gap:8px; }
+  .steer-controls { gap:7px; }
+  .control-button { width:52px; height:54px; }
+  .drive-controls { gap:7px; }
+  .brake-button { min-width:58px; height:58px; border-radius:16px; font-size:.59rem; }
+  .throttle-button { min-width:76px; height:62px; }
+  .asset-status { font-size:.61rem; margin:-4px 0 9px; }
+}
+@media (max-width:390px) {
+  .hud-brand strong { font-size:1.38rem; }
+  .hud-stat { padding:6px 5px; }
+  .hud-stat span { font-size:.39rem; }
+  .hud-stat strong { font-size:1.02rem; }
+  .control-button { width:46px; height:50px; }
+  .brake-button { min-width:52px; height:54px; }
+  .throttle-button { min-width:68px; height:58px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-toast, .game-primary, .control-button, .brake-button, .throttle-button { transition:none; }
+}
+
+@media (min-width:701px) {
+  .game-hud .hud-stats { margin-right:104px; }
+}
